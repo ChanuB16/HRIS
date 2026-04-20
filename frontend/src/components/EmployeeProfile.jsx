@@ -16,7 +16,7 @@ const Icon = ({ d, className = "w-5 h-5" }) => (
 
 const statusCls = {
   Permanent: "bg-green-50 text-green-700 border-green-200",
-  Probation: "bg-yellow-50 text-yellow-700 border-yellow-200",
+  Internship: "bg-yellow-50 text-yellow-700 border-yellow-200",
   Resigned: "bg-red-50 text-red-700 border-red-200",
 };
 
@@ -34,15 +34,22 @@ const EmployeeProfile = ({ employee, onUpdate, onClose }) => {
     address: employee.address || "",
     department: employee.department || "",
     position: employee.position || "",
-    status: employee.status || "Probation",
-    salary: employee.salary || "",
+    status: employee.status || "Internship",
+    salary: employee.salary || 0.0,
     designation: employee.designation || "",
     notes: employee.notes || "",
   });
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const updated = { ...formData, [name]: value };
+
+    // Auto-fill salary to 0.00 when Internship is selected
+    if (name === "status" && value === "Internship") {
+      updated.salary = "0.00";
+    }
+
+    setFormData(updated);
   };
 
   const handleSaveChanges = async () => {
@@ -71,7 +78,7 @@ const EmployeeProfile = ({ employee, onUpdate, onClose }) => {
       address: employee.address || "",
       department: employee.department || "",
       position: employee.position || "",
-      status: employee.status || "Probation",
+      status: employee.status || "Internship",
       salary: employee.salary || "",
       designation: employee.designation || "",
       notes: employee.notes || "",
@@ -136,7 +143,7 @@ const EmployeeProfile = ({ employee, onUpdate, onClose }) => {
     // Status pill
     const statusColors = {
       Permanent: [22, 163, 74],
-      Probation: [217, 119, 6],
+      Internship: [217, 119, 6],
       Resigned: [220, 38, 38],
     };
     const sColor = statusColors[employee.status] || muted;
@@ -473,7 +480,7 @@ const EmployeeProfile = ({ employee, onUpdate, onClose }) => {
                   disabled={loading}
                   className={selectCls}
                 >
-                  <option value="Probation">Probation</option>
+                  <option value="Internship">Internship</option>
                   <option value="Permanent">Permanent</option>
                   <option value="Resigned">Resigned</option>
                 </select>

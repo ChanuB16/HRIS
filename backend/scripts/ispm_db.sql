@@ -290,9 +290,9 @@ CREATE TABLE `employees` (
   `address` varchar(255) DEFAULT NULL,
   `department` varchar(100) DEFAULT NULL,
   `position` varchar(100) DEFAULT NULL,
-  `status` enum('Probation','Permanent','Resigned') DEFAULT 'Probation',
+  `status` enum('Internship','Permanent','Resigned') DEFAULT 'Internship',
   `joining_date` date NOT NULL,
-  `probation_end_date` date DEFAULT NULL,
+  `internship_end_date` date DEFAULT NULL,
   `resignation_date` date DEFAULT NULL,
   `salary` decimal(12,2) DEFAULT NULL,
   `designation` varchar(100) DEFAULT NULL,
@@ -308,17 +308,17 @@ CREATE TABLE `employees` (
 -- Dumping data for table `employees`
 --
 
-INSERT INTO `employees` (`id`, `user_id`, `employee_id`, `name`, `email`, `phone`, `address`, `department`, `position`, `status`, `joining_date`, `probation_end_date`, `resignation_date`, `salary`, `designation`, `manager_id`, `notes`, `password`, `password_generated_at`, `created_at`, `updated_at`) VALUES
+INSERT INTO `employees` (`id`, `user_id`, `employee_id`, `name`, `email`, `phone`, `address`, `department`, `position`, `status`, `joining_date`, `internship_end_date`, `resignation_date`, `salary`, `designation`, `manager_id`, `notes`, `password`, `password_generated_at`, `created_at`, `updated_at`) VALUES
 (1, 1, 'EMP001', 'John Doe', 'john.doe@company.com', '0771234567', '123 Main St', 'IT', 'Software Engineer', 'Permanent', '2024-01-15', '2024-04-15', NULL, 75000.00, 'Senior Developer', NULL, NULL, '$2a$10$TClxX7DWvGqk9ukXxl1wJu/cCZ9oJaTy29HyP/bcCowV7xarT4Qzy', '2026-03-03 14:28:38', '2026-03-03 14:12:46', '2026-03-03 14:28:38'),
 (2, 2, 'EMP002', 'Jane Smith', 'jane.smith@company.com', '0772345678', '456 Oak Ave', 'HR', 'HR Manager', 'Permanent', '2023-06-01', '2023-09-01', NULL, 65000.00, 'Manager', NULL, NULL, NULL, NULL, '2026-03-03 14:12:46', '2026-03-03 14:12:46'),
-(3, 3, 'EMP003', 'Michael Johnson', 'michael.johnson@company.com', '0773456789', '789 Pine Rd', 'Finance', 'Accountant', 'Probation', '2025-11-01', '2026-02-01', NULL, 45000.00, 'Accountant', NULL, NULL, NULL, NULL, '2026-03-03 14:12:46', '2026-03-03 14:12:46'),
+(3, 3, 'EMP003', 'Michael Johnson', 'michael.johnson@company.com', '0773456789', '789 Pine Rd', 'Finance', 'Accountant', 'Internship', '2025-11-01', '2026-02-01', NULL, 0.00, 'Accountant', NULL, NULL, NULL, NULL, '2026-03-03 14:12:46', '2026-03-03 14:12:46'),
 (4, 4, 'EMP004', 'Sarah Williams', 'sarah.williams@company.com', '0774567890', '321 Elm St', 'IT', 'QA Engineer', 'Permanent', '2024-03-15', '2024-06-15', NULL, 55000.00, 'QA Lead', NULL, NULL, NULL, NULL, '2026-03-03 14:12:46', '2026-03-03 14:12:46'),
 (5, 5, 'EMP005', 'Robert Brown', 'robert.brown@company.com', '0775678901', '654 Maple Dr', 'Operations', 'Operations Officer', 'Permanent', '2023-09-01', '2023-12-01', NULL, 52000.00, 'Officer', NULL, NULL, NULL, NULL, '2026-03-03 14:12:46', '2026-03-03 14:12:46'),
-(6, 6, 'EMP006', 'Emily Davis', 'emily.davis@company.com', '0763472790', 'No 48,Samarahena Rd,aluthgama,Bandaragama', 'IT', 'Frontend Developer', 'Probation', '2025-12-01', '2026-03-01', NULL, 38000.00, 'Developer', NULL, '', '$2a$10$f92lpmfo5Rx63znYSL0KGOsjCRuAWLG7kcwnYLzPgyk/zGFLKaSKK', '2026-03-04 13:28:24', '2026-03-03 14:12:46', '2026-03-04 13:28:24'),
-(7, NULL, 'EMP009', 'Heylli', 'h@gmail.com', '0763472790', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'Finance', 'Senior Associate', 'Probation', '2026-01-27', '2026-03-19', NULL, 50000.00, 'Software Enginner', NULL, '', NULL, NULL, '2026-03-04 04:29:48', '2026-03-04 04:29:48'),
+(6, 6, 'EMP006', 'Emily Davis', 'emily.davis@company.com', '0763472790', 'No 48,Samarahena Rd,aluthgama,Bandaragama', 'IT', 'Frontend Developer', 'Internship', '2025-12-01', '2026-03-01', NULL, 0.00, 'Developer', NULL, '', '$2a$10$f92lpmfo5Rx63znYSL0KGOsjCRuAWLG7kcwnYLzPgyk/zGFLKaSKK', '2026-03-04 13:28:24', '2026-03-03 14:12:46', '2026-03-04 13:28:24'),
+(7, NULL, 'EMP009', 'Heylli', 'h@gmail.com', '0763472790', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'Finance', 'Senior Associate', 'Internship', '2026-01-27', '2026-03-19', NULL, 0.00, 'Software Enginner', NULL, '', NULL, NULL, '2026-03-04 04:29:48', '2026-03-04 04:29:48'),
 (8, NULL, 'EMP010', 'Sakuni', 'sakuni@gmail.com', '0763472790', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'IT', 'Junior Associate', 'Permanent', '2007-06-01', '2007-07-01', NULL, 50000.00, 'Software Enginner', NULL, '', NULL, NULL, '2026-03-04 09:11:55', '2026-03-04 09:11:55'),
 (9, NULL, 'EMP011', 'Samara', 'samara@gmail.com', '0763472790', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'Human Resources', 'Senior Associate', 'Permanent', '2025-06-01', '2025-07-10', NULL, 50000.00, 'Developer', NULL, '', NULL, NULL, '2026-03-04 09:13:25', '2026-03-04 09:13:25'),
-(10, NULL, 'EMP012', 'Saritha', 'sara@gmail.com', '0712828973', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'Human Resources', 'Junior Associate', 'Probation', '2009-06-01', '2009-07-01', NULL, 30000.00, 'Software Enginner', NULL, '', NULL, NULL, '2026-03-04 12:54:31', '2026-03-04 12:54:31');
+(10, NULL, 'EMP012', 'Saritha', 'sara@gmail.com', '0712828973', 'No 49,Samarahena Rd,Aluthgama,Bandaragama', 'Human Resources', 'Junior Associate', 'Internship', '2009-06-01', '2009-07-01', NULL, 0.00, 'Software Enginner', NULL, '', NULL, NULL, '2026-03-04 12:54:31', '2026-03-04 12:54:31');
 
 -- --------------------------------------------------------
 

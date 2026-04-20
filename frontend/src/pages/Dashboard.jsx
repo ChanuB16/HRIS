@@ -9,6 +9,7 @@ import LeaveAndAttendance from "../components/LeaveAndAttendance";
 import SettingsPanel from "../components/SettingsPanel";
 import EmployeeReport from "../components/EmployeeReport";
 import PayrollManagement from "../components/PayrollManagement";
+import NewlyAddedEmployees from "../components/NewlyAddedEmployees";
 
 // ── Icons ────────────────────────────────────────────────────────────────────
 const Icon = ({ d, className = "w-5 h-5" }) => (
@@ -576,6 +577,11 @@ const HomeContent = ({ user, setActiveTab }) => {
             />
           ))}
         </div>
+      </div>
+
+      {/* Newly Added Employees */}
+      <div>
+        <NewlyAddedEmployees />
       </div>
 
       {/* Bottom section: pending leaves + quick actions */}

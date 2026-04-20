@@ -18,9 +18,9 @@ class Employee {
         address,
         department,
         position,
-        status = 'Probation',
+        status = 'Internship',
         joining_date,
-        probation_end_date,
+        internship_end_date,
         salary,
         designation,
         manager_id,
@@ -29,7 +29,7 @@ class Employee {
 
       const [result] = await connection.query(
         `INSERT INTO employees 
-        (user_id, employee_id, name, email, phone, address, department, position, status, joining_date, probation_end_date, salary, designation, manager_id, notes) 
+        (user_id, employee_id, name, email, phone, address, department, position, status, joining_date, internship_end_date, salary, designation, manager_id, notes) 
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           user_id || null,
@@ -42,7 +42,7 @@ class Employee {
           position,
           status,
           joining_date,
-          probation_end_date,
+          internship_end_date,
           salary,
           designation,
           manager_id,
@@ -194,7 +194,7 @@ class Employee {
         'department',
         'position',
         'status',
-        'probation_end_date',
+        'internship_end_date',
         'resignation_date',
         'salary',
         'designation',
@@ -224,7 +224,7 @@ class Employee {
   }
 
   /**
-   * Update employee status (Probation, Permanent, Resigned)
+   * Update employee status (Internship, Permanent, Resigned)
    * @param {number} id - Employee ID
    * @param {string} status - New status
    * @param {Date} transitionDate - Date of transition
@@ -238,10 +238,10 @@ class Employee {
       if (status === 'Resigned' && transitionDate) {
         updateData.resignation_date = transitionDate;
       } else if (status === 'Permanent' && transitionDate) {
-        // If moving from probation to permanent, set the end of probation
+        // If moving from internship to permanent, set the end of internship
         const employee = await this.findById(id);
-        if (employee && !employee.probation_end_date) {
-          updateData.probation_end_date = transitionDate;
+        if (employee && !employee.internship_end_date) {
+          updateData.internship_end_date = transitionDate;
         }
       }
 

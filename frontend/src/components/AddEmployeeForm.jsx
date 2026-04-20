@@ -53,12 +53,13 @@ const validators = {
   designation: (v) => v.trim() === "" || /^[a-zA-Z0-9\s.'-]+$/.test(v.trim()),
   status: () => true,
   joining_date: (v) => !!v && !isNaN(new Date(v).getTime()),
-  probation_end_date: (v, joiningDate) =>
+  internship_end_date: (v, joiningDate) =>
     !v ||
     (!isNaN(new Date(v).getTime()) &&
       (!joiningDate || new Date(v) > new Date(joiningDate))),
-  salary: (v) =>
-    v.trim() !== "" && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) > 0,
+  salary: (v, status) =>
+    status === "Internship" ||
+    (v.trim() !== "" && /^\d+(\.\d+)?$/.test(v) && parseFloat(v) >= 0.0),
   manager_id: () => true,
   notes: () => true,
 };
@@ -66,7 +67,7 @@ const validators = {
 const STEP_FIELDS = {
   1: ["employee_id", "name", "email", "phone", "address"],
   2: ["department", "position", "designation", "status"],
-  3: ["joining_date", "probation_end_date", "salary"],
+  3: ["joining_date", "internship_end_date", "salary"],
 };
 
 const AddEmployeeForm = ({ onSubmit, onCancel }) => {
@@ -86,12 +87,12 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
     department: "",
     position: "",
     designation: "",
-    status: "Probation",
+    status: "Internship",
 
     // Step 3: Dates & Compensation
     joining_date: "",
-    probation_end_date: "",
-    salary: "",
+    internship_end_date: "",
+    salary: "0.00",
 
     // Step 4: Additional Info
     manager_id: "",
@@ -207,6 +208,19 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
       setTouched((p) => ({ ...p, salary: true }));
       return;
     }
+    if (name === "status") {
+      const updated = { ...formData, [name]: value };
+      // Auto-fill salary to 0.00 when Internship is selected
+      if (value === "Internship") {
+        updated.salary = "0.00";
+      }
+      setFormData(updated);
+      // Mark salary as touched when auto-filling
+      if (value === "Internship") {
+        setTouched((p) => ({ ...p, status: true, salary: true }));
+      }
+      return;
+    }
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -266,16 +280,16 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
           return false;
         }
         if (
-          formData.probation_end_date &&
-          !validators.probation_end_date(
-            formData.probation_end_date,
+          formData.internship_end_date &&
+          !validators.internship_end_date(
+            formData.internship_end_date,
             formData.joining_date,
           )
         ) {
-          toast.warning("Probation end date must be after the joining date");
+          toast.warning("Internship end date must be after the joining date");
           return false;
         }
-        if (!formData.salary || !validators.salary(formData.salary)) {
+        if (!validators.salary(formData.salary, formData.status)) {
           toast.warning("Salary is required and must be a positive number");
           return false;
         }
@@ -309,11 +323,11 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
       case 3:
         return (
           validators.joining_date(formData.joining_date) &&
-          validators.probation_end_date(
-            formData.probation_end_date,
+          validators.internship_end_date(
+            formData.internship_end_date,
             formData.joining_date,
           ) &&
-          validators.salary(formData.salary)
+          validators.salary(formData.salary, formData.status)
         );
       default:
         return true;
@@ -332,7 +346,7 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
 
     try {
       const submitData = {
-        user_id: null, // Admin is adding employee, not tied to user account yet
+        user_id: null,
         employee_id: formData.employee_id,
         name: formData.name,
         email: formData.email,
@@ -342,8 +356,16 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
         position: formData.position,
         status: formData.status,
         joining_date: formData.joining_date,
-        probation_end_date: formData.probation_end_date,
-        salary: formData.salary ? parseFloat(formData.salary) : null,
+        internship_end_date: formData.internship_end_date,
+
+        // ✅ FINAL FIX
+        salary:
+          formData.status === "Internship"
+            ? 0.0
+            : formData.salary
+              ? parseFloat(formData.salary)
+              : null,
+
         designation: formData.designation,
         manager_id: formData.manager_id ? parseInt(formData.manager_id) : null,
         notes: formData.notes,
@@ -364,9 +386,9 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
         department: "",
         position: "",
         designation: "",
-        status: "Probation",
+        status: "Internship",
         joining_date: "",
-        probation_end_date: "",
+        internship_end_date: "",
         salary: "",
         manager_id: "",
         notes: "",
@@ -635,7 +657,7 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                     disabled={loading}
                     className={`${selectFieldCls("status")} flex-1`}
                   >
-                    <option value="Probation">Probation</option>
+                    <option value="Internship">Internship</option>
                     <option value="Permanent">Permanent</option>
                     <option value="Resigned">Resigned</option>
                   </select>
@@ -673,13 +695,13 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                         joining_date: date
                           ? date.toISOString().split("T")[0]
                           : "",
-                        // clear probation if it's no longer valid
-                        probation_end_date:
-                          p.probation_end_date &&
+                        // clear internship_end_date if it's no longer valid
+                        internship_end_date:
+                          p.internship_end_date &&
                           date &&
-                          new Date(p.probation_end_date) <= date
+                          new Date(p.internship_end_date) <= date
                             ? ""
-                            : p.probation_end_date,
+                            : p.internship_end_date,
                       }));
                       setTouched((p) => ({ ...p, joining_date: true }));
                     }}
@@ -709,29 +731,29 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                   </p>
                 )}
               </div>
-              {/* Probation End Date */}
+              {/* Internship End Date */}
               <div>
-                <label className={labelCls}>Probation End Date</label>
+                <label className={labelCls}>Internship End Date</label>
                 <div className="relative">
                   <DatePicker
                     selected={
-                      formData.probation_end_date
-                        ? new Date(formData.probation_end_date)
+                      formData.internship_end_date
+                        ? new Date(formData.internship_end_date)
                         : null
                     }
                     onChange={(date) => {
                       setFormData((p) => ({
                         ...p,
-                        probation_end_date: date
+                        internship_end_date: date
                           ? date.toISOString().split("T")[0]
                           : "",
                       }));
-                      setTouched((p) => ({ ...p, probation_end_date: true }));
+                      setTouched((p) => ({ ...p, internship_end_date: true }));
                     }}
                     onBlur={() =>
                       setTouched((p) => ({
                         ...p,
-                        probation_end_date: true,
+                        internship_end_date: true,
                       }))
                     }
                     disabled={loading}
@@ -749,28 +771,28 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                     showYearDropdown
                     dropdownMode="select"
                     isClearable
-                    className={`${fieldCls("probation_end_date")} pr-8 w-full`}
+                    className={`${fieldCls("internship_end_date")} pr-8 w-full`}
                     wrapperClassName="w-full"
                     autoComplete="off"
                   />
-                  {touched.probation_end_date && (
+                  {touched.internship_end_date && (
                     <span className="absolute right-8 top-1/2 -translate-y-1/2 pointer-events-none">
                       <ValidationIcon
-                        valid={validators.probation_end_date(
-                          formData.probation_end_date,
+                        valid={validators.internship_end_date(
+                          formData.internship_end_date,
                           formData.joining_date,
                         )}
                       />
                     </span>
                   )}
                 </div>
-                {touched.probation_end_date &&
-                  !validators.probation_end_date(
-                    formData.probation_end_date,
+                {touched.internship_end_date &&
+                  !validators.internship_end_date(
+                    formData.internship_end_date,
                     formData.joining_date,
                   ) && (
                     <p className="text-xs text-red-500 mt-1">
-                      Probation end date must be after the joining date
+                      Internship end date must be after the joining date
                     </p>
                   )}
               </div>
@@ -778,6 +800,9 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
               <div className="col-span-2">
                 <label className={labelCls}>
                   Monthly Salary <span className="text-red-400">*</span>
+                  {formData.status === "Internship" && (
+                    <span className="text-xs text-gray-400 ml-2">(unpaid)</span>
+                  )}
                 </label>
                 <div className="relative">
                   <input
@@ -787,7 +812,7 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                     onChange={handleChange}
                     onBlur={handleBlur}
                     placeholder="50000"
-                    disabled={loading}
+                    disabled={loading || formData.status === "Internship"}
                     className={`${fieldCls("salary")} pr-8`}
                   />
                   {touched.salary && (
@@ -798,7 +823,8 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
                 </div>
                 {touched.salary && !isValid("salary") && (
                   <p className="text-xs text-red-500 mt-1">
-                    Salary must be a positive number (e.g. 50000 or 50000.50)
+                    Salary must be a non-negative number (e.g. 50000 or
+                    50000.50)
                   </p>
                 )}
               </div>
