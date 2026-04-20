@@ -3,6 +3,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { Dashboard } from "./pages/Dashboard";
 import EmployeeLogin from "./components/EmployeeLogin";
 import EmployeeDashboard from "./components/EmployeeDashboard";
+import WelcomePage from "./pages/WelcomePage";
 import { useContext } from "react";
 import {
   BrowserRouter as Router,
@@ -27,6 +28,21 @@ function AppContent() {
 
   return (
     <Routes>
+      {/* Welcome/Landing Page */}
+      <Route
+        path="/"
+        element={
+          isAuthenticated && localStorage.getItem("userType") !== "employee" ? (
+            <Navigate to="/dashboard" />
+          ) : isAuthenticated &&
+            localStorage.getItem("userType") === "employee" ? (
+            <Navigate to="/employee-dashboard" />
+          ) : (
+            <WelcomePage />
+          )
+        }
+      />
+
       {/* Employee Portal Routes */}
       <Route path="/employee-login" element={<EmployeeLogin />} />
       <Route path="/employee-dashboard" element={<EmployeeDashboard />} />
@@ -48,22 +64,13 @@ function AppContent() {
           isAuthenticated && localStorage.getItem("userType") !== "employee" ? (
             <Dashboard />
           ) : (
-            <Navigate to="/login" />
+            <Navigate to="/" />
           )
         }
       />
 
-      {/* Default redirect */}
-      <Route
-        path="/"
-        element={
-          isAuthenticated && localStorage.getItem("userType") !== "employee" ? (
-            <Navigate to="/dashboard" />
-          ) : (
-            <Navigate to="/login" />
-          )
-        }
-      />
+      {/* Catch-all redirect */}
+      <Route path="*" element={<Navigate to="/" />} />
     </Routes>
   );
 }

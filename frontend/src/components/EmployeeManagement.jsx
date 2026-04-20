@@ -53,7 +53,7 @@ const EmployeeManagement = () => {
       });
       const data = await response.json();
       if (data.success) {
-        toast.success("Employee added successfully!");
+        toast.success(data.message || "Employee added successfully!");
         setShowAddModal(false);
         fetchEmployees();
       } else toast.error(data.message);

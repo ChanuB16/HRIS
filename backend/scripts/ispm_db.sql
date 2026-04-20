@@ -27,7 +27,7 @@ SET time_zone = "+00:00";
 -- Table structure for table `attendance`
 --
 
-CREATE TABLE `attendance` (
+CREATE TABLE IF NOT EXISTS `attendance` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `attendance_date` date NOT NULL,
@@ -280,7 +280,7 @@ INSERT INTO `attendance` (`id`, `employee_id`, `attendance_date`, `status`, `che
 -- Table structure for table `employees`
 --
 
-CREATE TABLE `employees` (
+CREATE TABLE IF NOT EXISTS `employees` (
   `id` int NOT NULL,
   `user_id` int DEFAULT NULL,
   `employee_id` varchar(20) NOT NULL,
@@ -326,7 +326,7 @@ INSERT INTO `employees` (`id`, `user_id`, `employee_id`, `name`, `email`, `phone
 -- Table structure for table `employee_documents`
 --
 
-CREATE TABLE `employee_documents` (
+CREATE TABLE IF NOT EXISTS `employee_documents` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `document_type` varchar(50) NOT NULL,
@@ -343,7 +343,7 @@ CREATE TABLE `employee_documents` (
 -- Table structure for table `employee_roles`
 --
 
-CREATE TABLE `employee_roles` (
+CREATE TABLE IF NOT EXISTS `employee_roles` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `role` varchar(100) NOT NULL,
@@ -369,7 +369,7 @@ INSERT INTO `employee_roles` (`id`, `employee_id`, `role`, `start_date`, `end_da
 -- Table structure for table `leave_balance`
 --
 
-CREATE TABLE `leave_balance` (
+CREATE TABLE IF NOT EXISTS `leave_balance` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `leave_type` varchar(50) NOT NULL,
@@ -406,7 +406,7 @@ INSERT INTO `leave_balance` (`id`, `employee_id`, `leave_type`, `total_days`, `u
 -- Table structure for table `leave_requests`
 --
 
-CREATE TABLE `leave_requests` (
+CREATE TABLE IF NOT EXISTS `leave_requests` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `leave_type` varchar(50) NOT NULL,
@@ -436,7 +436,7 @@ INSERT INTO `leave_requests` (`id`, `employee_id`, `leave_type`, `start_date`, `
 -- Table structure for table `payroll_records`
 --
 
-CREATE TABLE `payroll_records` (
+CREATE TABLE IF NOT EXISTS `payroll_records` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `pay_period_month` tinyint NOT NULL,
@@ -486,7 +486,7 @@ INSERT INTO `payroll_records` (`id`, `employee_id`, `pay_period_month`, `pay_per
 -- Table structure for table `salary_structures`
 --
 
-CREATE TABLE `salary_structures` (
+CREATE TABLE IF NOT EXISTS `salary_structures` (
   `id` int NOT NULL,
   `employee_id` int NOT NULL,
   `basic_salary` decimal(12,2) NOT NULL DEFAULT '0.00',
@@ -526,7 +526,7 @@ INSERT INTO `salary_structures` (`id`, `employee_id`, `basic_salary`, `housing_a
 -- Table structure for table `system_settings`
 --
 
-CREATE TABLE `system_settings` (
+CREATE TABLE IF NOT EXISTS `system_settings` (
   `id` int NOT NULL,
   `setting_key` varchar(100) NOT NULL,
   `setting_value` varchar(500) NOT NULL,
@@ -556,7 +556,7 @@ INSERT INTO `system_settings` (`id`, `setting_key`, `setting_value`, `category`,
 -- Table structure for table `training_assignments`
 --
 
-CREATE TABLE `training_assignments` (
+CREATE TABLE IF NOT EXISTS `training_assignments` (
   `id` int NOT NULL,
   `program_id` int NOT NULL,
   `employee_id` int NOT NULL,
@@ -586,7 +586,7 @@ INSERT INTO `training_assignments` (`id`, `program_id`, `employee_id`, `assigned
 -- Table structure for table `training_attendance`
 --
 
-CREATE TABLE `training_attendance` (
+CREATE TABLE IF NOT EXISTS `training_attendance` (
   `id` int NOT NULL,
   `session_id` int NOT NULL,
   `employee_id` int NOT NULL,
@@ -604,7 +604,7 @@ CREATE TABLE `training_attendance` (
 -- Table structure for table `training_programs`
 --
 
-CREATE TABLE `training_programs` (
+CREATE TABLE IF NOT EXISTS `training_programs` (
   `id` int NOT NULL,
   `title` varchar(255) NOT NULL,
   `type` enum('Internal','External') NOT NULL,
@@ -638,7 +638,7 @@ INSERT INTO `training_programs` (`id`, `title`, `type`, `description`, `duration
 -- Table structure for table `training_sessions`
 --
 
-CREATE TABLE `training_sessions` (
+CREATE TABLE IF NOT EXISTS `training_sessions` (
   `id` int NOT NULL,
   `program_id` int NOT NULL,
   `session_number` int DEFAULT NULL,
@@ -661,7 +661,7 @@ CREATE TABLE `training_sessions` (
 -- Table structure for table `users`
 --
 
-CREATE TABLE `users` (
+CREATE TABLE IF NOT EXISTS `users` (
   `id` int NOT NULL,
   `name` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,

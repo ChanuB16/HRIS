@@ -351,14 +351,6 @@ const EmployeeList = ({
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => generatePassword(emp.id, emp.name)}
-                          disabled={passwordModal.loading}
-                          className="px-3 py-1.5 text-xs font-medium bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg transition-colors"
-                          title="Generate login password"
-                        >
-                          Password
-                        </button>
-                        <button
                           onClick={() => onSelectEmployee(emp)}
                           className="px-3 py-1.5 text-xs font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition-colors"
                         >

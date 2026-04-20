@@ -181,26 +181,66 @@ class EmployeeController {
    */
   static async uploadDocument(req, res) {
     try {
-      const { id } = req.params;
-      const { document_type, document_name, file_path } = req.body;
-      const uploadedBy = req.user?.id; // Assuming auth middleware adds user
+      // Handle file upload using multer
+      req.uploadSingle(req, res, async (err) => {
+        if (err) {
+          console.error('Multer error:', err);
+          return res.status(400).json({
+            success: false,
+            message: err.message || 'File upload failed'
+          });
+        }
 
-      if (!document_type || !document_name || !file_path) {
-        return res.status(400).json({
-          success: false,
-          message: 'Missing required fields: document_type, document_name, file_path'
-        });
-      }
+        if (!req.file) {
+          return res.status(400).json({
+            success: false,
+            message: 'No file uploaded'
+          });
+        }
 
-      const result = await EmployeeService.uploadDocument(
-        id,
-        document_type,
-        document_name,
-        file_path,
-        uploadedBy
-      );
+        try {
+          const { id } = req.params;
+          const { document_type } = req.body;
+          const uploadedBy = req.user?.id; // From auth middleware
 
-      return res.status(201).json(result);
+          if (!document_type) {
+            // Clean up uploaded file
+            const fs = require('fs');
+            fs.unlinkSync(req.file.path);
+            return res.status(400).json({
+              success: false,
+              message: 'Missing required field: document_type'
+            });
+          }
+
+          // Generate file path URL
+          const fileUrl = `/uploads/documents/${req.file.filename}`;
+          const documentName = req.file.originalname;
+
+          const result = await EmployeeService.uploadDocument(
+            id,
+            document_type,
+            documentName,
+            fileUrl,
+            uploadedBy
+          );
+
+          return res.status(201).json(result);
+        } catch (err) {
+          console.error('Upload document error:', err);
+          // Clean up uploaded file on error
+          try {
+            const fs = require('fs');
+            fs.unlinkSync(req.file.path);
+          } catch (cleanupErr) {
+            console.warn('File cleanup failed:', cleanupErr);
+          }
+          return res.status(500).json({
+            success: false,
+            message: err.message || 'Failed to upload document'
+          });
+        }
+      });
     } catch (err) {
       console.error('Upload document error:', err);
       return res.status(500).json({
@@ -249,6 +289,16 @@ class EmployeeController {
     try {
       const { employeeId, docId } = req.params;
 
+      // Get document details before deleting
+      const document = await EmployeeDocument.findById(docId);
+      if (!document) {
+        return res.status(404).json({
+          success: false,
+          message: 'Document not found'
+        });
+      }
+
+      // Delete database record
       const deleted = await EmployeeDocument.delete(docId);
 
       if (!deleted) {
@@ -256,6 +306,23 @@ class EmployeeController {
           success: false,
           message: 'Document not found'
         });
+      }
+
+      // Delete actual file from filesystem
+      if (document.file_path) {
+        try {
+          const fs = require('fs');
+          const path = require('path');
+          // Extract filename from URL path
+          const filePath = document.file_path.replace(/^\/uploads\//, '');
+          const fullPath = path.join(__dirname, '../../uploads', filePath);
+          if (fs.existsSync(fullPath)) {
+            fs.unlinkSync(fullPath);
+          }
+        } catch (fileErr) {
+          console.warn('File deletion failed:', fileErr);
+          // Don't fail the request if file deletion fails
+        }
       }
 
       return res.status(200).json({

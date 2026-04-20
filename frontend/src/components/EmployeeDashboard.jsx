@@ -30,11 +30,6 @@ const NAV = [
     label: "Edit Profile",
     d: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z",
   },
-  {
-    id: "password",
-    label: "Security",
-    d: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
-  },
 ];
 
 const inputCls =
@@ -87,6 +82,10 @@ const EmployeeDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [editMode, setEditMode] = useState(false);
+  const [documents, setDocuments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [documentLoading, setDocumentLoading] = useState(true);
+  const [documentType, setDocumentType] = useState("CV");
   const [formData, setFormData] = useState({
     phone: "",
     address: "",
@@ -114,6 +113,7 @@ const EmployeeDashboard = () => {
     "Unpaid",
   ];
   const navigate = useNavigate();
+  const API = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees`;
 
   const [leaveTouched, setLeaveTouched] = useState({});
   const [profileTouched, setProfileTouched] = useState({});
@@ -185,6 +185,8 @@ const EmployeeDashboard = () => {
           phone: data.user.phone || "",
           address: data.user.address || "",
         });
+        // Fetch documents for this employee
+        fetchDocuments(data.user.id);
       } else {
         toast.error("Failed to load profile", {
           position: "top-right",
@@ -198,6 +200,24 @@ const EmployeeDashboard = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchDocuments = async (employeeId) => {
+    try {
+      setDocumentLoading(true);
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${API}/${employeeId}/documents`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) throw new Error("Failed to fetch documents");
+      const data = await response.json();
+      setDocuments(data.data || []);
+    } catch (err) {
+      console.error("Error fetching documents:", err);
+    } finally {
+      setDocumentLoading(false);
     }
   };
 
@@ -215,6 +235,76 @@ const EmployeeDashboard = () => {
       ...prev,
       [name]: value,
     }));
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Validate file size (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("File size should not exceed 10MB");
+      return;
+    }
+
+    // Validate file type
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error("Only PDF and Word documents are allowed");
+      return;
+    }
+
+    try {
+      setUploading(true);
+      const token = localStorage.getItem("token");
+      const formDataToSend = new FormData();
+      formDataToSend.append("file", file);
+      formDataToSend.append("document_type", documentType);
+
+      const response = await fetch(`${API}/${employee.id}/documents`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formDataToSend,
+      });
+
+      if (!response.ok) throw new Error("Failed to upload document");
+      const data = await response.json();
+
+      toast.success(`${documentType} uploaded successfully`);
+      setDocuments([data.data, ...documents]);
+      e.target.value = "";
+      setDocumentType("CV");
+    } catch (err) {
+      console.error("Upload error:", err);
+      toast.error(err.message || "Failed to upload document");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteDocument = async (docId) => {
+    if (!window.confirm("Are you sure you want to delete this document?"))
+      return;
+
+    try {
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${API}/${employee.id}/documents/${docId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) throw new Error("Failed to delete document");
+
+      toast.success("Document deleted successfully");
+      setDocuments(documents.filter((d) => d.id !== docId));
+    } catch (err) {
+      console.error("Delete error:", err);
+      toast.error(err.message || "Failed to delete document");
+    }
   };
 
   const updateProfile = async () => {
@@ -1530,6 +1620,177 @@ const EmployeeDashboard = () => {
                       </button>
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Documents Section */}
+          {activeTab === "profile" && (
+            <div className="max-w-xl">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
+                    <Icon
+                      d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                      className="w-4 h-4 text-blue-600"
+                    />
+                  </div>
+                  <h3 className="text-sm font-bold text-gray-800">
+                    Documents & CV
+                  </h3>
+                </div>
+                <div className="p-6 space-y-5">
+                  {/* Upload Area */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Upload Document
+                    </label>
+                    <div className="grid grid-cols-2 gap-3 mb-3">
+                      <select
+                        value={documentType}
+                        onChange={(e) => setDocumentType(e.target.value)}
+                        disabled={uploading}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-700 bg-white outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-50 transition-all disabled:opacity-50 disabled:bg-gray-50"
+                      >
+                        <option value="CV">CV/Resume</option>
+                        <option value="Certificate">Certificate</option>
+                        <option value="License">License</option>
+                        <option value="Other">Other</option>
+                      </select>
+                      <div className="relative">
+                        <input
+                          type="file"
+                          onChange={handleFileUpload}
+                          disabled={uploading}
+                          accept=".pdf,.doc,.docx"
+                          className="hidden"
+                          id="fileInput"
+                        />
+                        <label
+                          htmlFor="fileInput"
+                          className={`flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold rounded-xl border-2 border-dashed cursor-pointer transition-all ${
+                            uploading
+                              ? "border-gray-200 text-gray-400 bg-gray-50"
+                              : "border-blue-200 text-blue-600 bg-blue-50 hover:border-blue-400 hover:bg-blue-100"
+                          }`}
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M12 4v16m8-8H4"
+                            />
+                          </svg>
+                          {uploading ? "Uploading..." : "Choose File"}
+                        </label>
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-400">
+                      PDF or Word document (max 10MB)
+                    </p>
+                  </div>
+
+                  {/* Documents List */}
+                  <div>
+                    <h4 className="text-xs font-medium text-gray-600 mb-2">
+                      Uploaded Documents ({documents.length})
+                    </h4>
+                    {documentLoading ? (
+                      <div className="text-center py-4">
+                        <div className="inline-flex items-center gap-2 text-xs text-gray-400">
+                          <svg
+                            className="w-4 h-4 animate-spin"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="10"
+                              stroke="currentColor"
+                              strokeWidth="4"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                            />
+                          </svg>
+                          Loading documents...
+                        </div>
+                      </div>
+                    ) : documents.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-gray-400">
+                        No documents uploaded yet
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {documents.map((doc) => (
+                          <div
+                            key={doc.id}
+                            className="flex items-center justify-between p-3 rounded-lg border border-gray-200 hover:border-gray-300 bg-gray-50 hover:bg-white transition-all group"
+                          >
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <div className="flex-shrink-0 w-8 h-8 rounded bg-blue-100 flex items-center justify-center">
+                                <Icon
+                                  d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                                  className="w-4 h-4 text-blue-600"
+                                />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-gray-700 truncate">
+                                  {doc.document_name}
+                                </p>
+                                <p className="text-xs text-gray-400">
+                                  {doc.document_type} •{" "}
+                                  {new Date(doc.uploaded_at).toLocaleDateString(
+                                    "en-US",
+                                    {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    },
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <a
+                                href={doc.file_path}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Download document"
+                                className="p-1.5 rounded hover:bg-blue-100 text-gray-400 hover:text-blue-600 transition-colors"
+                              >
+                                <Icon
+                                  d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2m-4-4l-4 4m0 0l-4-4m4 4V4"
+                                  className="w-4 h-4"
+                                />
+                              </a>
+                              <button
+                                onClick={() => handleDeleteDocument(doc.id)}
+                                title="Delete document"
+                                className="p-1.5 rounded hover:bg-red-100 text-gray-400 hover:text-red-600 transition-colors"
+                              >
+                                <Icon
+                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                  className="w-4 h-4"
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

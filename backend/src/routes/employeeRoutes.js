@@ -1,5 +1,6 @@
 const express = require('express');
 const EmployeeController = require('../controllers/employee/EmployeeController');
+const { optionalAuthMiddleware } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
 
@@ -27,14 +28,14 @@ router.put('/:id', EmployeeController.updateEmployee);
 // Update employee status (Probation -> Permanent -> Resigned)
 router.patch('/:id/status', EmployeeController.updateEmployeeStatus);
 
-// Upload employee document
-router.post('/:id/documents', EmployeeController.uploadDocument);
+// Upload employee document (with optional auth)
+router.post('/:id/documents', optionalAuthMiddleware, EmployeeController.uploadDocument);
 
-// Get employee documents
-router.get('/:id/documents', EmployeeController.getDocuments);
+// Get employee documents (with optional auth)
+router.get('/:id/documents', optionalAuthMiddleware, EmployeeController.getDocuments);
 
-// Delete employee document
-router.delete('/:employeeId/documents/:docId', EmployeeController.deleteDocument);
+// Delete employee document (with optional auth)
+router.delete('/:employeeId/documents/:docId', optionalAuthMiddleware, EmployeeController.deleteDocument);
 
 // Delete employee
 router.delete('/:id', EmployeeController.deleteEmployee);

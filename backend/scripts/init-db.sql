@@ -226,13 +226,16 @@ CREATE TABLE IF NOT EXISTS leave_balance (
 );
 
 -- Add sample data
-INSERT INTO users (name, email, password, phone, address, created_at) VALUES
-('John Doe', 'john.doe@company.com', '$2b$10$example_hash', '0771234567', '123 Main St', NOW()),
-('Jane Smith', 'jane.smith@company.com', '$2b$10$example_hash', '0772345678', '456 Oak Ave', NOW()),
-('Michael Johnson', 'michael.johnson@company.com', '$2b$10$example_hash', '0773456789', '789 Pine Rd', NOW()),
-('Sarah Williams', 'sarah.williams@company.com', '$2b$10$example_hash', '0774567890', '321 Elm St', NOW()),
-('Robert Brown', 'robert.brown@company.com', '$2b$10$example_hash', '0775678901', '654 Maple Dr', NOW()),
-('Emily Davis', 'emily.davis@company.com', '$2b$10$example_hash', '0776789012', '987 Cedar Ln', NOW());
+INSERT INTO `users` (`id`, `name`, `email`, `password`, `phone`, `address`, `profile_picture`, `created_at`, `updated_at`) VALUES
+(1, 'John Doe', 'john.doe@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0771234567', '123 Main St', NULL, '2026-01-15 00:00:00', '2026-01-15 00:00:00'),
+(2, 'Jane Smith', 'jane.smith@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0772345678', '456 Oak Ave', NULL, '2023-06-01 00:00:00', '2023-06-01 00:00:00'),
+(3, 'Michael Johnson', 'michael.johnson@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0773456789', '789 Pine Rd', NULL, '2025-11-01 00:00:00', '2025-11-01 00:00:00'),
+(4, 'Sarah Williams', 'sarah.williams@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0774567890', '321 Elm St', NULL, '2024-03-15 00:00:00', '2024-03-15 00:00:00'),
+(5, 'Robert Brown', 'robert.brown@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0775678901', '654 Maple Dr', NULL, '2023-09-01 00:00:00', '2023-09-01 00:00:00'),
+(6, 'Emily Davis', 'emily.davis@company.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', '0776789012', '987 Cedar Ln', NULL, '2025-12-01 00:00:00', '2025-12-01 00:00:00'),
+(10, 'Admin1', 'Admin1@gmail.com', '$2a$10$.S0XjzpCUGS6m/rufplqj.WBgWQ7o58phstp9LPjq/2V8z1TDkRnm', NULL, NULL, NULL, '2026-04-20 07:35:42', '2026-04-20 07:35:42'),
+(11, 'Admin2', 'Admin2@gmail.com', '$2a$10$Bnv2naIA0o1DEaDg/J0t6uFWc6pPEk9ydbCSWTQPQ2XxuVAK/sR2y', NULL, NULL, NULL, '2026-04-20 07:36:30', '2026-04-20 07:36:30');
+
 
 -- Insert sample employees
 INSERT INTO employees (user_id, employee_id, name, email, phone, address, department, position, status, joining_date, internship_end_date, salary, designation) VALUES

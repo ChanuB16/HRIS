@@ -27,7 +27,7 @@ const NewlyAddedEmployees = () => {
 
         // Filter employees added in the last 1 day
         const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const newlyAdded = (data.employees || [])
+        const newlyAdded = (data.data || [])
           .filter((emp) => new Date(emp.created_at) > oneDayAgo)
           .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
           .slice(0, 5); // Show top 5

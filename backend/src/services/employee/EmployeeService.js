@@ -1,6 +1,9 @@
 const Employee = require('../../models/employee/Employee');
 const EmployeeDocument = require('../../models/employee/EmployeeDocument');
 const EmployeeRole = require('../../models/employee/EmployeeRole');
+const EmailService = require('../EmailService');
+const { generatePassword } = require('../../utils/passwordGenerator');
+const bcrypt = require('bcryptjs');
 
 class EmployeeService {
   /**
@@ -11,6 +14,16 @@ class EmployeeService {
    */
   static async createEmployee(employeeData, roleData = null) {
     try {
+      // Generate a random password
+      const plainPassword = generatePassword();
+
+      // Hash the password
+      const hashedPassword = await bcrypt.hash(plainPassword, 10);
+
+      // Add hashed password to employee data
+      employeeData.password = hashedPassword;
+      employeeData.password_generated_at = new Date();
+
       // Create employee record
       const employee = await Employee.create(employeeData);
 
@@ -21,10 +34,24 @@ class EmployeeService {
         employee.current_role = role;
       }
 
+      // Send welcome email with credentials
+      try {
+        await EmailService.sendEmployeeWelcomeEmail(
+          employeeData.email,
+          employeeData.name,
+          employeeData.employee_id,
+          plainPassword
+        );
+      } catch (emailErr) {
+        console.warn('Email sending failed:', emailErr.message);
+        // Don't fail the employee creation if email fails
+        // The password is still saved in the database
+      }
+
       return {
         success: true,
         data: employee,
-        message: 'Employee created successfully'
+        message: 'Employee created successfully. Login credentials have been sent to their email.'
       };
     } catch (err) {
       throw {

@@ -24,13 +24,15 @@ class Employee {
         salary,
         designation,
         manager_id,
-        notes
+        notes,
+        password,
+        password_generated_at
       } = employeeData;
 
       const [result] = await connection.query(
         `INSERT INTO employees 
-        (user_id, employee_id, name, email, phone, address, department, position, status, joining_date, internship_end_date, salary, designation, manager_id, notes) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (user_id, employee_id, name, email, phone, address, department, position, status, joining_date, internship_end_date, salary, designation, manager_id, notes, password, password_generated_at) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           user_id || null,
           employee_id,
@@ -46,7 +48,9 @@ class Employee {
           salary,
           designation,
           manager_id,
-          notes
+          notes,
+          password || null,
+          password_generated_at || null
         ]
       );
 
@@ -66,7 +70,25 @@ class Employee {
     try {
       const [rows] = await connection.query(
         `SELECT 
-          e.*,
+          e.id,
+          e.user_id,
+          e.employee_id,
+          e.name,
+          e.email,
+          e.phone,
+          e.address,
+          e.department,
+          e.position,
+          e.status,
+          e.joining_date,
+          e.internship_end_date,
+          e.resignation_date,
+          e.salary,
+          e.designation,
+          e.manager_id,
+          e.notes,
+          e.created_at,
+          e.updated_at,
           mu.name as manager_name
         FROM employees e
         LEFT JOIN employees m ON e.manager_id = m.id
@@ -91,7 +113,27 @@ class Employee {
     try {
       const [rows] = await connection.query(
         `SELECT 
-          e.*,
+          e.id,
+          e.user_id,
+          e.employee_id,
+          e.name,
+          e.email,
+          e.phone,
+          e.address,
+          e.department,
+          e.position,
+          e.status,
+          e.joining_date,
+          e.internship_end_date,
+          e.resignation_date,
+          e.salary,
+          e.designation,
+          e.manager_id,
+          e.notes,
+          e.password,
+          e.password_generated_at,
+          e.created_at,
+          e.updated_at,
           mu.name as manager_name
         FROM employees e
         LEFT JOIN employees m ON e.manager_id = m.id
@@ -116,7 +158,25 @@ class Employee {
     try {
       const [rows] = await connection.query(
         `SELECT 
-          e.*,
+          e.id,
+          e.user_id,
+          e.employee_id,
+          e.name,
+          e.email,
+          e.phone,
+          e.address,
+          e.department,
+          e.position,
+          e.status,
+          e.joining_date,
+          e.internship_end_date,
+          e.resignation_date,
+          e.salary,
+          e.designation,
+          e.manager_id,
+          e.notes,
+          e.created_at,
+          e.updated_at,
           mu.name as manager_name
         FROM employees e
         LEFT JOIN employees m ON e.manager_id = m.id
@@ -140,7 +200,25 @@ class Employee {
     const connection = await pool.getConnection();
     try {
       let query = `SELECT 
-        e.*,
+        e.id,
+        e.user_id,
+        e.employee_id,
+        e.name,
+        e.email,
+        e.phone,
+        e.address,
+        e.department,
+        e.position,
+        e.status,
+        e.joining_date,
+        e.internship_end_date,
+        e.resignation_date,
+        e.salary,
+        e.designation,
+        e.manager_id,
+        e.notes,
+        e.created_at,
+        e.updated_at,
         mu.name as manager_name
       FROM employees e
       LEFT JOIN employees m ON e.manager_id = m.id
