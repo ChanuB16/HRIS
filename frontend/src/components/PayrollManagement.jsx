@@ -161,11 +161,20 @@ function generateSlipPDF(rec) {
   doc.setFont("helvetica", "bold");
   doc.text("Deductions", 14, afterEarnings);
 
+  // Calculate actual income tax amount from percentage
+  const grossSalary =
+    rec.basic_salary +
+    (rec.housing_allowance || 0) +
+    (rec.transport_allowance || 0) +
+    (rec.medical_allowance || 0) +
+    (rec.other_allowances || 0);
+  const incomeTaxAmount = (grossSalary * rec.income_tax) / 100;
+
   autoTable(doc, {
     head: [["Component", "Amount (LKR)"]],
     body: [
       ["EPF (Employee 8%)", fmt(rec.epf_employee)],
-      ["Income Tax", fmt(rec.income_tax)],
+      [`Income Tax (${rec.income_tax}%)`, fmt(incomeTaxAmount)],
       ["Other Deductions", fmt(rec.other_deductions)],
       ["TOTAL DEDUCTIONS", fmt(rec.total_deductions)],
     ],
@@ -241,6 +250,9 @@ function generateSlipPDF(rec) {
 
 // ── Edit Payroll Modal ────────────────────────────────────────────────────────
 function EditPayrollModal({ record, onClose, onSaved }) {
+  const employeeRole = record.position || record.designation || "-";
+  const employmentStatus = record.employment_status || record.employee_status || "-";
+  const isIntern = employmentStatus.toLowerCase() === "internship";
   const [form, setForm] = useState({
     basic_salary: record.basic_salary || 0,
     housing_allowance: record.housing_allowance || 0,
@@ -268,6 +280,7 @@ function EditPayrollModal({ record, onClose, onSaved }) {
     notes: record.notes || "",
   });
   const [saving, setSaving] = useState(false);
+  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
 
   const n = (v) => parseFloat(v) || 0;
   const gross =
@@ -276,11 +289,16 @@ function EditPayrollModal({ record, onClose, onSaved }) {
     n(form.transport_allowance) +
     n(form.medical_allowance) +
     n(form.other_allowances);
-  const epf_emp = (n(form.basic_salary) * n(form.epf_employee_pct)) / 100;
-  const total_ded = epf_emp + n(form.income_tax) + n(form.other_deductions);
-  const net = gross - total_ded;
 
-  const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+  const FIXED_EPF_EMPLOYEE = isIntern ? 0 : 8;
+  const FIXED_EPF_EMPLOYER = isIntern ? 0 : 12;
+  const FIXED_ETF = isIntern ? 0 : 3;
+
+  // Income tax calculated as percentage of gross
+  const epf_emp = (n(form.basic_salary) * FIXED_EPF_EMPLOYEE) / 100;
+  const income_tax_amount = (gross * n(form.income_tax)) / 100;
+  const total_ded = epf_emp + income_tax_amount + n(form.other_deductions);
+  const net = gross - total_ded;
 
   const handleSave = async () => {
     setSaving(true);
@@ -288,7 +306,10 @@ function EditPayrollModal({ record, onClose, onSaved }) {
       const res = await fetch(`${API}/${record.id}`, {
         method: "PUT",
         headers: headers(),
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          employment_status: employmentStatus,
+        }),
       });
       const data = await res.json();
       if (data.success) {
@@ -341,6 +362,37 @@ function EditPayrollModal({ record, onClose, onSaved }) {
         </div>
 
         <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <Field label="Employee">
+              <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                {record.employee_name}
+              </div>
+            </Field>
+            <Field label="Position">
+              <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                {employeeRole}
+              </div>
+            </Field>
+            <Field label="Employment Status">
+              <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                {employmentStatus}
+              </div>
+            </Field>
+            <Field label="Payroll Rule">
+              <div
+                className={`w-full border rounded-xl px-3 py-2 text-sm ${
+                  isIntern
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-gray-200 bg-gray-50 text-gray-700"
+                }`}
+              >
+                {isIntern
+                  ? "Intern: EPF/ETF fixed at 0%"
+                  : "Standard: EPF/ETF applied"}
+              </div>
+            </Field>
+          </div>
+
           {/* Earnings */}
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
@@ -387,30 +439,35 @@ function EditPayrollModal({ record, onClose, onSaved }) {
             </h3>
             <div className="grid grid-cols-3 gap-3">
               <Field label="EPF Employee %">
-                <Input
-                  value={form.epf_employee_pct}
-                  onChange={set("epf_employee_pct")}
-                />
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {FIXED_EPF_EMPLOYEE}%
+                </div>
               </Field>
               <Field label="EPF Employer %">
-                <Input
-                  value={form.epf_employer_pct}
-                  onChange={set("epf_employer_pct")}
-                />
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {FIXED_EPF_EMPLOYER}%
+                </div>
               </Field>
               <Field label="ETF %">
-                <Input value={form.etf_pct} onChange={set("etf_pct")} />
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {FIXED_ETF}%
+                </div>
               </Field>
             </div>
+            {isIntern && (
+              <p className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                This employee is marked as an intern, so EPF and ETF remain 0.
+              </p>
+            )}
           </div>
 
           {/* Other deductions */}
           <div>
             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-              Other Deductions
+              Deductions
             </h3>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Income Tax (LKR)">
+              <Field label="Income Tax (%)">
                 <Input value={form.income_tax} onChange={set("income_tax")} />
               </Field>
               <Field label="Other Deductions (LKR)">
@@ -526,9 +583,6 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
           transport_allowance: structure.transport_allowance || 0,
           medical_allowance: structure.medical_allowance || 0,
           other_allowances: structure.other_allowances || 0,
-          epf_employee_pct: structure.epf_employee_pct || 8,
-          epf_employer_pct: structure.epf_employer_pct || 12,
-          etf_pct: structure.etf_pct || 3,
           income_tax: structure.income_tax || 0,
           other_deductions: structure.other_deductions || 0,
           effective_from: structure.effective_from
@@ -542,16 +596,73 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
           transport_allowance: 0,
           medical_allowance: 0,
           other_allowances: 0,
-          epf_employee_pct: 8,
-          epf_employer_pct: 12,
-          etf_pct: 3,
           income_tax: 0,
           other_deductions: 0,
           effective_from: now.toISOString().split("T")[0],
         },
   );
   const [saving, setSaving] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [designationFilter, setDesignationFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const set = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+
+  const departmentOptions = Array.from(
+    new Set(employees.map((e) => e.department).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const designationOptions = Array.from(
+    new Set(employees.map((e) => e.designation || e.position).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const statusOptions = Array.from(
+    new Set(employees.map((e) => e.status).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
+  // Filter employees based on search and filter selections
+  const filteredEmployees = employees.filter((e) => {
+    const search = employeeSearch.toLowerCase();
+    const matchesSearch =
+      e.name.toLowerCase().includes(search) ||
+      e.employee_id.toLowerCase().includes(search) ||
+      (e.department && e.department.toLowerCase().includes(search)) ||
+      ((e.designation || e.position) &&
+        (e.designation || e.position).toLowerCase().includes(search)) ||
+      (e.email && e.email.toLowerCase().includes(search));
+    const matchesDepartment =
+      departmentFilter === "all" || e.department === departmentFilter;
+    const matchesDesignation =
+      designationFilter === "all" ||
+      (e.designation || e.position) === designationFilter;
+    const matchesStatus = statusFilter === "all" || e.status === statusFilter;
+
+    return (
+      matchesSearch &&
+      matchesDepartment &&
+      matchesDesignation &&
+      matchesStatus
+    );
+  });
+
+  const selectedEmployee = employees.find((e) => e.id == form.employee_id);
+  const selectedEmployeeRole =
+    selectedEmployee?.position || selectedEmployee?.designation || "-";
+  const selectedEmploymentStatus = selectedEmployee?.status || "-";
+  const isIntern = selectedEmploymentStatus.toLowerCase() === "internship";
+  const activeFilterCount = [
+    departmentFilter,
+    designationFilter,
+    statusFilter,
+  ].filter((value) => value !== "all").length;
+
+  const clearEmployeeFilters = () => {
+    setEmployeeSearch("");
+    setDepartmentFilter("all");
+    setDesignationFilter("all");
+    setStatusFilter("all");
+  };
 
   const n = (v) => parseFloat(v) || 0;
   const gross =
@@ -560,6 +671,9 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
     n(form.transport_allowance) +
     n(form.medical_allowance) +
     n(form.other_allowances);
+  const epfEmployeeRate = isIntern ? 0 : 8;
+  const epfEmployerRate = isIntern ? 0 : 12;
+  const etfRate = isIntern ? 0 : 3;
 
   const handleSave = async () => {
     if (!form.employee_id) {
@@ -585,6 +699,17 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
       setSaving(false);
     }
   };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (showEmployeeDropdown && !e.target.closest(".employee-dropdown-container")) {
+        setShowEmployeeDropdown(false);
+      }
+    };
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
+  }, [showEmployeeDropdown]);
 
   return (
     <div
@@ -617,27 +742,217 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
         </div>
 
         <div className="overflow-y-auto flex-1 px-6 py-5 space-y-5">
-          {/* Employee select */}
+          {/* Employee select with search */}
           <Field label="Employee">
             {structure ? (
               <div className="px-3 py-2 text-sm font-semibold text-gray-700 bg-gray-50 rounded-xl border border-gray-200">
                 {structure.employee_name} ({structure.emp_code})
               </div>
             ) : (
-              <select
-                value={form.employee_id}
-                onChange={set("employee_id")}
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-              >
-                <option value="">Select employee…</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name} ({e.employee_id})
-                  </option>
-                ))}
-              </select>
+              <div className="relative employee-dropdown-container">
+                <div
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white outline-none focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition-all cursor-pointer flex items-center gap-2"
+                  onClick={() => setShowEmployeeDropdown(!showEmployeeDropdown)}
+                >
+                  {selectedEmployee ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold">
+                        {selectedEmployee.name?.charAt(0)?.toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-800 truncate">
+                          {selectedEmployee.name}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {selectedEmployee.employee_id}
+                        </p>
+                        <p className="text-[11px] text-gray-400">
+                          {selectedEmployee.position ||
+                            selectedEmployee.designation ||
+                            "No position"}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-gray-400">Select employee…</span>
+                  )}
+                  <svg
+                    className={`w-4 h-4 text-gray-400 transition-transform ${
+                      showEmployeeDropdown ? "rotate-180" : ""
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 14l-7 7m0 0l-7-7m7 7V3"
+                    />
+                  </svg>
+                </div>
+
+                {showEmployeeDropdown && (
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden">
+                    {/* Search input */}
+                    <div className="sticky top-0 p-3 border-b border-gray-200 bg-white space-y-3">
+                      <input
+                        type="text"
+                        placeholder="Search by name, ID, or department…"
+                        value={employeeSearch}
+                        onChange={(e) => setEmployeeSearch(e.target.value)}
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+                        autoFocus
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select
+                          value={departmentFilter}
+                          onChange={(e) => setDepartmentFilter(e.target.value)}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+                        >
+                          <option value="all">All departments</option>
+                          {departmentOptions.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={designationFilter}
+                          onChange={(e) => setDesignationFilter(e.target.value)}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+                        >
+                          <option value="all">All designations</option>
+                          {designationOptions.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
+                        >
+                          <option value="all">All statuses</option>
+                          {statusOptions.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-gray-500">
+                          {filteredEmployees.length} employee
+                          {filteredEmployees.length !== 1 ? "s" : ""} found
+                          {activeFilterCount > 0
+                            ? ` with ${activeFilterCount} filter${
+                                activeFilterCount !== 1 ? "s" : ""
+                              } applied`
+                            : ""}
+                        </span>
+                        {(employeeSearch || activeFilterCount > 0) && (
+                          <button
+                            type="button"
+                            onClick={clearEmployeeFilters}
+                            className="text-blue-600 font-semibold hover:text-blue-700 transition-colors"
+                          >
+                            Clear filters
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Dropdown options */}
+                    <div className="max-h-60 overflow-y-auto">
+                      {filteredEmployees.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-sm text-gray-400">
+                          No employees found
+                        </div>
+                      ) : (
+                        filteredEmployees.map((e) => (
+                          <button
+                            key={e.id}
+                            onClick={() => {
+                              setForm((p) => ({ ...p, employee_id: e.id }));
+                              setShowEmployeeDropdown(false);
+                              setEmployeeSearch("");
+                            }}
+                            className={`w-full px-4 py-3 text-left flex items-center gap-3 hover:bg-blue-50 transition-colors border-b border-gray-100 last:border-b-0 ${
+                              form.employee_id == e.id ? "bg-blue-50" : ""
+                            }`}
+                          >
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                              {e.name?.charAt(0)?.toUpperCase()}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-gray-800">
+                                {e.name}
+                              </p>
+                              <p className="text-xs text-gray-400">
+                                {e.employee_id} • {e.department || "—"}
+                              </p>
+                            </div>
+                            {form.employee_id == e.id && (
+                              <svg
+                                className="w-4 h-4 text-blue-600 flex-shrink-0"
+                                fill="currentColor"
+                                viewBox="0 0 20 20"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
+                            )}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </Field>
+
+          {selectedEmployee && (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <Field label="Position">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                  {selectedEmployeeRole}
+                </div>
+              </Field>
+              <Field label="Department">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                  {selectedEmployee.department || "-"}
+                </div>
+              </Field>
+              <Field label="Employment Status">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-gray-50">
+                  {selectedEmploymentStatus}
+                </div>
+              </Field>
+              <Field label="Payroll Rule">
+                <div
+                  className={`w-full border rounded-xl px-3 py-2 text-sm ${
+                    isIntern
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-gray-200 bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  {isIntern
+                    ? "Intern: EPF/ETF fixed at 0%"
+                    : "Standard: EPF/ETF applied"}
+                </div>
+              </Field>
+            </div>
+          )}
 
           {/* Earnings */}
           <div>
@@ -691,22 +1006,22 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
               EPF / ETF / Tax
             </h3>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              <Field label="EPF Employee %">
-                <Input
-                  value={form.epf_employee_pct}
-                  onChange={set("epf_employee_pct")}
-                />
+              <Field label="EPF Employee % (Fixed)">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {epfEmployeeRate}%
+                </div>
               </Field>
-              <Field label="EPF Employer %">
-                <Input
-                  value={form.epf_employer_pct}
-                  onChange={set("epf_employer_pct")}
-                />
+              <Field label="EPF Employer % (Fixed)">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {epfEmployerRate}%
+                </div>
               </Field>
-              <Field label="ETF %">
-                <Input value={form.etf_pct} onChange={set("etf_pct")} />
+              <Field label="ETF % (Fixed)">
+                <div className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-600 bg-gray-50 cursor-not-allowed">
+                  {etfRate}%
+                </div>
               </Field>
-              <Field label="Income Tax (LKR)">
+              <Field label="Income Tax (%)">
                 <Input value={form.income_tax} onChange={set("income_tax")} />
               </Field>
               <Field label="Other Deductions (LKR)">
@@ -716,6 +1031,12 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
                 />
               </Field>
             </div>
+            {isIntern && (
+              <p className="mt-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Intern employees do not contribute to EPF or ETF. Those values
+                will be saved as 0 for this salary structure.
+              </p>
+            )}
           </div>
 
           {/* Summary */}
@@ -1090,25 +1411,39 @@ export default function PayrollManagement() {
               border: "border-blue-100",
             },
             {
-              label: "Net Payroll",
-              value: `LKR ${fmt(summary.total_net)}`,
-              color: "text-green-700",
-              bg: "bg-green-50",
-              border: "border-green-100",
+              label: "Total Deductions",
+              value: `LKR ${fmt(summary.total_deductions)}`,
+              color: "text-red-700",
+              bg: "bg-red-50",
+              border: "border-red-100",
             },
             {
-              label: "Total EPF",
-              value: `LKR ${fmt(parseFloat(summary.total_epf_employee || 0) + parseFloat(summary.total_epf_employer || 0))}`,
+              label: "EPF (Employee)",
+              value: `LKR ${fmt(summary.total_epf_employee)}`,
               color: "text-purple-700",
               bg: "bg-purple-50",
               border: "border-purple-100",
             },
             {
-              label: "Total ETF",
+              label: "EPF (Employer)",
+              value: `LKR ${fmt(summary.total_epf_employer)}`,
+              color: "text-pink-700",
+              bg: "bg-pink-50",
+              border: "border-pink-100",
+            },
+            {
+              label: "ETF",
               value: `LKR ${fmt(summary.total_etf)}`,
               color: "text-amber-700",
               bg: "bg-amber-50",
               border: "border-amber-100",
+            },
+            {
+              label: "Net Payroll",
+              value: `LKR ${fmt(summary.total_net)}`,
+              color: "text-green-700",
+              bg: "bg-green-50",
+              border: "border-green-100",
             },
             {
               label: "Status",
@@ -1143,7 +1478,10 @@ export default function PayrollManagement() {
                   "Department",
                   "Basic",
                   "Gross",
-                  "Deductions",
+                  "EPF (8%)",
+                  "Income Tax",
+                  "Other Ded.",
+                  "Total Ded.",
                   "Net",
                   "Status",
                   "Actions",
@@ -1228,7 +1566,19 @@ export default function PayrollManagement() {
                     <td className="px-4 py-3 text-sm text-blue-700 font-semibold font-mono whitespace-nowrap">
                       {fmt(rec.gross_salary)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-red-600 font-mono whitespace-nowrap">
+                    <td className="px-4 py-3 text-sm text-gray-700 font-mono whitespace-nowrap">
+                      {fmt(rec.epf_employee)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700 font-mono whitespace-nowrap">
+                      {fmt((rec.gross_salary * rec.income_tax) / 100)}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700 font-mono whitespace-nowrap">
+                      {fmt(rec.other_deductions)}
+                    </td>
+                    <td
+                      className="px-4 py-3 text-sm text-red-600 font-semibold font-mono whitespace-nowrap"
+                      title={`Breakdown: EPF ${fmt(rec.epf_employee)} + Tax ${fmt((rec.gross_salary * rec.income_tax) / 100)} + Other ${fmt(rec.other_deductions)} = Total ${fmt(rec.total_deductions)}`}
+                    >
                       {fmt(rec.total_deductions)}
                     </td>
                     <td className="px-4 py-3 text-sm text-green-700 font-bold font-mono whitespace-nowrap">
@@ -1314,174 +1664,281 @@ export default function PayrollManagement() {
   );
 
   // ── Salary Structures Tab ─────────────────────────────────────────────────
-  const StructuresTab = () => (
-    <div className="flex flex-col gap-5 h-full">
-      <div className="flex items-center justify-between shrink-0">
-        <p className="text-sm text-gray-500">
-          {structures.length} salary structure
-          {structures.length !== 1 ? "s" : ""} defined
-        </p>
-        <button
-          onClick={() => {
-            setEditStructure(null);
-            setStructureModalOpen(true);
-          }}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all"
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          Add Structure
-        </button>
-      </div>
+  const StructuresTab = () => {
+    // Identify new employees (without salary structures)
+    const structureEmployeeIds = new Set(structures.map((s) => s.employee_id));
+    const newEmployees = employees.filter(
+      (e) => !structureEmployeeIds.has(e.id),
+    );
 
-      <div className="flex-1 min-h-0 bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="h-full overflow-y-auto">
-          <table className="w-full border-collapse">
-            <thead className="sticky top-0 z-10">
-              <tr className="bg-gray-50 border-b border-gray-200">
-                {[
-                  "Employee",
-                  "Department",
-                  "Basic Salary",
-                  "Housing",
-                  "Transport",
-                  "Medical",
-                  "Other",
-                  "EPF Ee%",
-                  "EPF Er%",
-                  "ETF%",
-                  "Effective From",
-                  "Actions",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {loadingStructures ? (
-                <tr>
-                  <td colSpan={12} className="py-16 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                      <p className="text-sm text-gray-400">
-                        Loading structures…
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : structures.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="py-16 text-center">
-                    <p className="text-sm text-gray-400">
-                      No salary structures defined yet
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                structures.map((s) => (
-                  <tr
-                    key={s.id}
-                    className="hover:bg-blue-50/30 transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                          {s.employee_name?.charAt(0)?.toUpperCase()}
+    return (
+      <div className="flex flex-col gap-5 h-full">
+        {/* New Employees Section */}
+        {newEmployees.length > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-amber-200 flex items-center justify-between bg-amber-100/40">
+              <div>
+                <h3 className="text-sm font-bold text-amber-900">
+                  🆕 New Employees Without Salary Structure
+                </h3>
+                <p className="text-xs text-amber-700 mt-1">
+                  {newEmployees.length} employee
+                  {newEmployees.length !== 1 ? "s" : ""} need salary structure
+                  setup
+                </p>
+              </div>
+            </div>
+            <div className="overflow-y-auto max-h-64">
+              <table className="w-full border-collapse">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-amber-50 border-b border-amber-200">
+                    {["Employee", "Department", "Designation", "Action"].map(
+                      (h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-3 text-left text-xs font-semibold text-amber-900 uppercase tracking-wider whitespace-nowrap"
+                        >
+                          {h}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-amber-200">
+                  {newEmployees.map((e) => (
+                    <tr
+                      key={e.id}
+                      className="hover:bg-amber-100/30 transition-colors"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {e.name?.charAt(0)?.toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-gray-800 leading-tight">
+                              {e.name}
+                            </p>
+                            <p className="text-xs text-gray-400 font-mono">
+                              {e.employee_id}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-semibold text-gray-800 leading-tight">
-                            {s.employee_name}
-                          </p>
-                          <p className="text-xs text-gray-400 font-mono">
-                            {s.emp_code}
-                          </p>
-                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">
+                        {e.department || "—"}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">
+                        {e.designation || "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={() => {
+                            setEditStructure({
+                              employee_id: e.id,
+                              employee_name: e.name,
+                              emp_code: e.employee_id,
+                            });
+                            setStructureModalOpen(true);
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg transition-all"
+                        >
+                          <svg
+                            className="w-3.5 h-3.5"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M12 4v16m8-8H4"
+                            />
+                          </svg>
+                          Create
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Existing Structures Section */}
+        <div className="flex items-center justify-between shrink-0">
+          <p className="text-sm text-gray-500">
+            {structures.length} salary structure
+            {structures.length !== 1 ? "s" : ""} defined
+          </p>
+          <button
+            onClick={() => {
+              setEditStructure(null);
+              setStructureModalOpen(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            Add Structure
+          </button>
+        </div>
+
+        <div className="flex-1 min-h-0 bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+          <div className="h-full overflow-y-auto">
+            <table className="w-full border-collapse">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  {[
+                    "Employee",
+                    "Department",
+                    "Basic Salary",
+                    "Housing",
+                    "Transport",
+                    "Medical",
+                    "Other",
+                    "EPF Ee%",
+                    "EPF Er%",
+                    "ETF%",
+                    "Effective From",
+                    "Actions",
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="px-4 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {loadingStructures ? (
+                  <tr>
+                    <td colSpan={12} className="py-16 text-center">
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                        <p className="text-sm text-gray-400">
+                          Loading structures…
+                        </p>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">
-                      {s.department || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-sm font-semibold text-gray-800 font-mono whitespace-nowrap">
-                      {fmt(s.basic_salary)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
-                      {fmt(s.housing_allowance)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
-                      {fmt(s.transport_allowance)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
-                      {fmt(s.medical_allowance)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
-                      {fmt(s.other_allowances)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 text-center">
-                      {s.epf_employee_pct}%
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 text-center">
-                      {s.epf_employer_pct}%
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 text-center">
-                      {s.etf_pct}%
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                      {s.effective_from
-                        ? new Date(s.effective_from).toLocaleDateString(
-                            "en-US",
-                            { month: "short", day: "numeric", year: "numeric" },
-                          )
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => {
-                          setEditStructure(s);
-                          setStructureModalOpen(true);
-                        }}
-                        title="Edit Structure"
-                        className="p-1.5 rounded-lg text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-all"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2}
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                          />
-                        </svg>
-                      </button>
+                  </tr>
+                ) : structures.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="py-16 text-center">
+                      <p className="text-sm text-gray-400">
+                        No salary structures defined yet
+                      </p>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  structures.map((s) => (
+                    <tr
+                      key={s.id}
+                      className="hover:bg-blue-50/30 transition-colors"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {s.employee_name?.charAt(0)?.toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-gray-800 leading-tight">
+                              {s.employee_name}
+                            </p>
+                            <p className="text-xs text-gray-400 font-mono">
+                              {s.emp_code}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600">
+                        {s.department || "—"}
+                      </td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-800 font-mono whitespace-nowrap">
+                        {fmt(s.basic_salary)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
+                        {fmt(s.housing_allowance)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
+                        {fmt(s.transport_allowance)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
+                        {fmt(s.medical_allowance)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 font-mono whitespace-nowrap">
+                        {fmt(s.other_allowances)}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-center">
+                        {s.epf_employee_pct}%
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-center">
+                        {s.epf_employer_pct}%
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-center">
+                        {s.etf_pct}%
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                        {s.effective_from
+                          ? new Date(s.effective_from).toLocaleDateString(
+                              "en-US",
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              },
+                            )
+                          : "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={() => {
+                            setEditStructure(s);
+                            setStructureModalOpen(true);
+                          }}
+                          title="Edit Structure"
+                          className="p-1.5 rounded-lg text-gray-400 hover:bg-amber-50 hover:text-amber-600 transition-all"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                            />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (

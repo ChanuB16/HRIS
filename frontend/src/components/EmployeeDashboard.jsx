@@ -21,6 +21,11 @@ const NAV = [
     d: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6",
   },
   {
+    id: "attendance",
+    label: "My Attendance",
+    d: "M9 12l2 2 4-4m6 2A9 9 0 11-18 0 9 9 0 0118 0z",
+  },
+  {
     id: "leave",
     label: "Leave Requests",
     d: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
@@ -96,7 +101,14 @@ const EmployeeDashboard = () => {
     confirmPassword: "",
   });
   const [leaveRequests, setLeaveRequests] = useState([]);
+  const [leaveBalances, setLeaveBalances] = useState([]);
   const [leaveLoading, setLeaveLoading] = useState(false);
+  const [attendanceToday, setAttendanceToday] = useState(null);
+  const [attendanceHistory, setAttendanceHistory] = useState([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceMarking, setAttendanceMarking] = useState(false);
+  const [attendanceCheckoutLoading, setAttendanceCheckoutLoading] =
+    useState(false);
   const [leaveForm, setLeaveForm] = useState({
     leave_type: "Annual",
     start_date: "",
@@ -114,6 +126,7 @@ const EmployeeDashboard = () => {
   ];
   const navigate = useNavigate();
   const API = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees`;
+  const ATTENDANCE_API = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/attendance`;
 
   const [leaveTouched, setLeaveTouched] = useState({});
   const [profileTouched, setProfileTouched] = useState({});
@@ -165,6 +178,7 @@ const EmployeeDashboard = () => {
 
     loadEmployeeProfile();
     loadLeaveRequests();
+    loadMyAttendance();
   }, [navigate]);
 
   const loadEmployeeProfile = async () => {
@@ -185,6 +199,7 @@ const EmployeeDashboard = () => {
           phone: data.user.phone || "",
           address: data.user.address || "",
         });
+        loadLeaveBalances(data.user.id);
         // Fetch documents for this employee
         fetchDocuments(data.user.id);
       } else {
@@ -434,6 +449,124 @@ const EmployeeDashboard = () => {
     }
   };
 
+  const loadLeaveBalances = async (employeeId) => {
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/leave/balance/${employeeId}`,
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        },
+      );
+      const data = await response.json();
+      if (data.success) setLeaveBalances(data.data || []);
+    } catch (error) {
+      toast.error("Failed to load leave balances: " + error.message, {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    }
+  };
+
+  const loadMyAttendance = async () => {
+    try {
+      setAttendanceLoading(true);
+      const token = localStorage.getItem("token");
+      const headers = { Authorization: `Bearer ${token}` };
+      const [todayRes, historyRes] = await Promise.all([
+        fetch(`${ATTENDANCE_API}/me/today`, { headers }),
+        fetch(`${ATTENDANCE_API}/me/history`, { headers }),
+      ]);
+      const [todayData, historyData] = await Promise.all([
+        todayRes.json(),
+        historyRes.json(),
+      ]);
+
+      if (todayData.success) {
+        setAttendanceToday(todayData.data || null);
+      }
+      if (historyData.success) {
+        setAttendanceHistory(historyData.data || []);
+      }
+    } catch (error) {
+      toast.error("Failed to load attendance details: " + error.message, {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } finally {
+      setAttendanceLoading(false);
+    }
+  };
+
+  const markMyAttendance = async () => {
+    try {
+      setAttendanceMarking(true);
+      const response = await fetch(`${ATTENDANCE_API}/me/mark`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("Attendance marked successfully", {
+          position: "top-right",
+          autoClose: 2500,
+        });
+        await loadMyAttendance();
+      } else {
+        toast.error(data.message || "Failed to mark attendance", {
+          position: "top-right",
+          autoClose: 3000,
+        });
+      }
+    } catch (error) {
+      toast.error("Error marking attendance: " + error.message, {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } finally {
+      setAttendanceMarking(false);
+    }
+  };
+
+  const markMyCheckout = async () => {
+    try {
+      setAttendanceCheckoutLoading(true);
+      const response = await fetch(`${ATTENDANCE_API}/me/checkout`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        toast.success("Check-out marked successfully", {
+          position: "top-right",
+          autoClose: 2500,
+        });
+        await loadMyAttendance();
+      } else {
+        toast.error(data.message || "Failed to mark check-out", {
+          position: "top-right",
+          autoClose: 3000,
+        });
+      }
+    } catch (error) {
+      toast.error("Error marking check-out: " + error.message, {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } finally {
+      setAttendanceCheckoutLoading(false);
+    }
+  };
+
   const submitLeaveRequest = async (e) => {
     e.preventDefault();
     if (
@@ -474,6 +607,7 @@ const EmployeeDashboard = () => {
         });
         setLeaveTouched({});
         loadLeaveRequests();
+        if (employee?.id) loadLeaveBalances(employee.id);
       } else {
         toast.error(data.message || "Failed to submit", {
           position: "top-right",
@@ -507,6 +641,7 @@ const EmployeeDashboard = () => {
           autoClose: 2500,
         });
         loadLeaveRequests();
+        if (employee?.id) loadLeaveBalances(employee.id);
       } else {
         toast.error(data.message || "Failed to delete", {
           position: "top-right",
@@ -569,6 +704,15 @@ const EmployeeDashboard = () => {
         ? "Good afternoon"
         : "Good evening";
   const pageLabel = NAV.find((n) => n.id === activeTab)?.label || "Overview";
+  const todayLabel = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const attendanceMarked =
+    attendanceToday && attendanceToday.attendance_status !== "Not Marked";
+  const checkoutMarked = Boolean(attendanceToday?.check_out_time);
 
   return (
     <div
@@ -640,6 +784,7 @@ const EmployeeDashboard = () => {
                   setEditMode(false);
                   setProfileTouched({});
                   if (item.id === "leave") loadLeaveRequests();
+                  if (item.id === "attendance") loadMyAttendance();
                 }}
                 className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-all duration-200 ${active ? "bg-white/20 text-white shadow-sm" : "text-blue-100/80 hover:bg-white/12 hover:text-white"}`}
               >
@@ -1151,21 +1296,238 @@ const EmployeeDashboard = () => {
             </div>
           )}
 
-          {/* â”€â”€ LEAVE â”€â”€ */}
-          {activeTab === "leave" && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Submit form */}
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 h-fit">
-                <h3 className="text-sm font-bold text-gray-800 mb-5 flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center">
+          {activeTab === "attendance" && (
+            <div className="space-y-6 max-w-5xl">
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
                     <Icon
-                      d="M12 4v16m8-8H4"
+                      d="M9 12l2 2 4-4m6 2A9 9 0 11-18 0 9 9 0 0118 0z"
                       className="w-4 h-4 text-blue-600"
                     />
                   </div>
-                  New Leave Request
-                </h3>
-                <form onSubmit={submitLeaveRequest} className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-800">
+                      Mark Attendance
+                    </h3>
+                    <p className="text-xs text-gray-400 mt-0.5">{todayLabel}</p>
+                  </div>
+                </div>
+                <div className="p-6">
+                  {attendanceLoading ? (
+                    <div className="text-sm text-gray-500">Loading attendance...</div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
+                      <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-xs uppercase tracking-wider text-gray-400 mb-1">
+                              Today&apos;s Status
+                            </p>
+                            <p className="text-2xl font-bold text-gray-800">
+                              {attendanceToday?.attendance_status || "Not Marked"}
+                            </p>
+                            <p className="text-sm text-gray-500 mt-2">
+                              {attendanceMarked
+                                ? checkoutMarked
+                                  ? `Checked in at ${
+                                      attendanceToday?.check_in_time || "-"
+                                    } and checked out at ${
+                                      attendanceToday?.check_out_time || "-"
+                                    }`
+                                  : `Checked in at ${
+                                      attendanceToday?.check_in_time || "-"
+                                    }`
+                                : "You have not marked your attendance yet."}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
+                              attendanceMarked
+                                ? "bg-green-50 text-green-700 border-green-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
+                            }`}
+                          >
+                            {attendanceMarked ? "Recorded" : "Pending"}
+                          </span>
+                        </div>
+
+                        <div className="mt-5 flex flex-wrap gap-3">
+                          <button
+                            onClick={markMyAttendance}
+                            disabled={attendanceMarking || attendanceMarked}
+                            className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all"
+                          >
+                            {attendanceMarking
+                              ? "Saving..."
+                              : attendanceMarked
+                                ? "Attendance Already Marked"
+                                : "Mark My Attendance"}
+                          </button>
+                          <button
+                            onClick={markMyCheckout}
+                            disabled={
+                              attendanceCheckoutLoading ||
+                              !attendanceMarked ||
+                              checkoutMarked
+                            }
+                            className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all"
+                          >
+                            {attendanceCheckoutLoading
+                              ? "Saving..."
+                              : checkoutMarked
+                                ? "Check-Out Recorded"
+                                : "Mark Check Out"}
+                          </button>
+                          <button
+                            onClick={loadMyAttendance}
+                            className="px-5 py-3 rounded-xl border border-gray-200 hover:border-gray-300 text-gray-600 hover:text-gray-800 text-sm font-medium bg-white transition-all"
+                          >
+                            Refresh
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
+                        <p className="text-xs uppercase tracking-wider text-blue-500 mb-2">
+                          What Gets Saved
+                        </p>
+                        <p className="text-sm text-blue-800 leading-6">
+                          When you mark attendance, the system saves your status
+                          as <span className="font-semibold">Present</span> and
+                          stores the current check-in timestamp in the database.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
+                    <Icon
+                      d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                      className="w-4 h-4 text-blue-600"
+                    />
+                  </div>
+                  <h3 className="text-sm font-bold text-gray-800">
+                    Recent Attendance History
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        {["Date", "Status", "Check In", "Check Out", "Notes"].map(
+                          (head) => (
+                            <th
+                              key={head}
+                              className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider"
+                            >
+                              {head}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {attendanceHistory.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="px-6 py-8 text-center text-sm text-gray-400"
+                          >
+                            No attendance records found yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        attendanceHistory.slice(0, 10).map((record) => (
+                          <tr key={record.id}>
+                            <td className="px-6 py-4 text-sm text-gray-700">
+                              {new Date(record.attendance_date).toLocaleDateString(
+                                "en-US",
+                                {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                },
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                              {record.status}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-600">
+                              {record.check_in_time || "-"}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-600">
+                              {record.check_out_time || "-"}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-500">
+                              {record.notes || "-"}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* â”€â”€ LEAVE â”€â”€ */}
+          {activeTab === "leave" && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+                  <h3 className="text-sm font-bold text-gray-800 mb-5 flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center">
+                      <Icon
+                        d="M5 13l4 4L19 7"
+                        className="w-4 h-4 text-blue-600"
+                      />
+                    </div>
+                    Remaining Leave Balance
+                  </h3>
+                  {leaveBalances.length === 0 ? (
+                    <p className="text-sm text-gray-400">
+                      Loading leave balances...
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {leaveBalances.map((balance) => (
+                        <div
+                          key={balance.id || balance.leave_type}
+                          className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3"
+                        >
+                          <p className="text-xs uppercase tracking-wider text-gray-400">
+                            {balance.leave_type}
+                          </p>
+                          <p className="text-2xl font-bold text-gray-800 mt-1">
+                            {Number(balance.balance_days) || 0}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            Remaining out of {Number(balance.total_days) || 0} days
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Submit form */}
+                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 h-fit">
+                  <h3 className="text-sm font-bold text-gray-800 mb-5 flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center">
+                      <Icon
+                        d="M12 4v16m8-8H4"
+                        className="w-4 h-4 text-blue-600"
+                      />
+                    </div>
+                    New Leave Request
+                  </h3>
+                  <form onSubmit={submitLeaveRequest} className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
                       Leave Type
@@ -1377,7 +1739,8 @@ const EmployeeDashboard = () => {
                       "Submit Request"
                     )}
                   </button>
-                </form>
+                  </form>
+                </div>
               </div>
 
               {/* Leave history */}

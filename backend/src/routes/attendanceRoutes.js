@@ -13,6 +13,12 @@ router.get('/sheet', AttendanceController.getAttendanceSheet);
 // Search employees
 router.get('/search', AttendanceController.searchEmployees);
 
+// Logged-in employee attendance
+router.get('/me/today', AttendanceController.getMyTodayAttendance);
+router.get('/me/history', AttendanceController.getMyAttendanceHistory);
+router.post('/me/mark', AttendanceController.markMyAttendance);
+router.post('/me/checkout', AttendanceController.markMyCheckout);
+
 // Mark attendance
 router.post('/mark', AttendanceController.markAttendance);
 

@@ -1,6 +1,25 @@
 const pool = require('../../../config/database');
 
 class Attendance {
+    static _getWorkingDaysInMonth(month, year) {
+        const today = new Date();
+        const isCurrentMonth = today.getMonth() + 1 === month && today.getFullYear() === year;
+        const lastDay = isCurrentMonth
+            ? today.getDate()
+            : new Date(year, month, 0).getDate();
+
+        let workingDays = 0;
+        for (let day = 1; day <= lastDay; day++) {
+            const date = new Date(year, month - 1, day);
+            const weekDay = date.getDay();
+            if (weekDay !== 0 && weekDay !== 6) {
+                workingDays++;
+            }
+        }
+
+        return workingDays;
+    }
+
     /**
      * Get all attendance records for a specific date
      * @param {Date} date - Attendance date
@@ -99,6 +118,7 @@ class Attendance {
 
                 updates.push('marked_by = ?');
                 values.push(markedBy);
+                updates.push('marked_at = CURRENT_TIMESTAMP');
 
                 values.push(existingRecord.id);
 
@@ -153,8 +173,18 @@ class Attendance {
             records.forEach(record => {
                 const key = record.status.toLowerCase().replace(' ', '_');
                 stats[key] = record.count;
-                stats.total_days += record.count;
             });
+
+            const workingDays = this._getWorkingDaysInMonth(month, year);
+            stats.absent = Math.max(
+                workingDays -
+                stats.present -
+                stats.leave -
+                stats.half_day -
+                stats.work_from_home,
+                0
+            );
+            stats.total_days = workingDays;
 
             return stats;
         } finally {
@@ -187,7 +217,27 @@ class Attendance {
          ORDER BY e.name ASC`,
                 [month, year]
             );
-            return rows;
+            const workingDays = this._getWorkingDaysInMonth(month, year);
+            return rows.map(row => {
+                const present = Number(row.present) || 0;
+                const leave = Number(row.leave) || 0;
+                const half_day = Number(row.half_day) || 0;
+                const work_from_home = Number(row.work_from_home) || 0;
+                const absent = Math.max(
+                    workingDays - present - leave - half_day - work_from_home,
+                    0
+                );
+
+                return {
+                    ...row,
+                    present,
+                    leave,
+                    half_day,
+                    work_from_home,
+                    absent,
+                    total_days: workingDays
+                };
+            });
         } finally {
             connection.release();
         }

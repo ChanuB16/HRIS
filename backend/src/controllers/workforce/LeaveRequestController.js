@@ -353,7 +353,11 @@ class LeaveRequestController {
 
             const currentYear = parseInt(year) || new Date().getFullYear();
 
-            const balance = await LeaveBalance.getByEmployee(employeeId, currentYear);
+            let balance = await LeaveBalance.getByEmployee(employeeId, currentYear);
+            if (!balance || balance.length === 0) {
+                await LeaveBalance.initializeForEmployee(employeeId, currentYear);
+                balance = await LeaveBalance.getByEmployee(employeeId, currentYear);
+            }
 
             res.status(200).json({
                 success: true,

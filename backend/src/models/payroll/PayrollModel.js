@@ -1,12 +1,16 @@
 const pool = require('../../../config/database');
 
 class PayrollModel {
+    static _isInternStatus(status = '') {
+        return String(status).toLowerCase() === 'internship';
+    }
+
     // ─── Salary Structures ────────────────────────────────────────────────────
 
     static async getSalaryStructure(employeeId) {
         const [rows] = await pool.query(
             `SELECT ss.*, e.name AS employee_name, e.employee_id AS emp_code,
-              e.department, e.designation
+              e.department, e.designation, e.position, e.status AS employment_status
        FROM salary_structures ss
        JOIN employees e ON e.id = ss.employee_id
        WHERE ss.employee_id = ?`,
@@ -18,7 +22,7 @@ class PayrollModel {
     static async getAllSalaryStructures() {
         const [rows] = await pool.query(
             `SELECT ss.*, e.name AS employee_name, e.employee_id AS emp_code,
-              e.department, e.designation
+              e.department, e.designation, e.position, e.status AS employment_status
        FROM salary_structures ss
        JOIN employees e ON e.id = ss.employee_id
        ORDER BY e.name`
@@ -29,9 +33,20 @@ class PayrollModel {
     static async upsertSalaryStructure(data) {
         const {
             employee_id, basic_salary, housing_allowance, transport_allowance,
-            medical_allowance, other_allowances, epf_employee_pct, epf_employer_pct,
-            etf_pct, income_tax, other_deductions, effective_from
+            medical_allowance, other_allowances, income_tax, other_deductions, effective_from
         } = data;
+
+        const [employeeRows] = await pool.query(
+            `SELECT status FROM employees WHERE id = ?`,
+            [employee_id]
+        );
+        const employee = employeeRows[0];
+        const isIntern = this._isInternStatus(employee?.status);
+
+        // EPF/ETF rates are fixed for all employees
+        const epf_employee_pct = isIntern ? 0.00 : 8.00;
+        const epf_employer_pct = isIntern ? 0.00 : 12.00;
+        const etf_pct = isIntern ? 0.00 : 3.00;
 
         const [result] = await pool.query(
             `INSERT INTO salary_structures
@@ -59,9 +74,9 @@ class PayrollModel {
                 transport_allowance || 0,
                 medical_allowance || 0,
                 other_allowances || 0,
-                epf_employee_pct != null ? epf_employee_pct : 8.00,
-                epf_employer_pct != null ? epf_employer_pct : 12.00,
-                etf_pct != null ? etf_pct : 3.00,
+                epf_employee_pct,
+                epf_employer_pct,
+                etf_pct,
                 income_tax || 0,
                 other_deductions || 0,
                 effective_from || new Date().toISOString().split('T')[0]
@@ -75,7 +90,7 @@ class PayrollModel {
     static async getPayrollList(month, year, status = null) {
         let query = `
       SELECT pr.*, e.name AS employee_name, e.employee_id AS emp_code,
-             e.department, e.designation
+             e.department, e.designation, e.position, e.status AS employment_status
       FROM payroll_records pr
       JOIN employees e ON e.id = pr.employee_id
       WHERE pr.pay_period_month = ? AND pr.pay_period_year = ?`;
@@ -92,7 +107,7 @@ class PayrollModel {
     static async getPayrollRecord(id) {
         const [rows] = await pool.query(
             `SELECT pr.*, e.name AS employee_name, e.employee_id AS emp_code,
-              e.department, e.designation, e.email
+              e.department, e.designation, e.position, e.status AS employment_status, e.email
        FROM payroll_records pr
        JOIN employees e ON e.id = pr.employee_id
        WHERE pr.id = ?`,
@@ -140,24 +155,40 @@ class PayrollModel {
         const transport = parseFloat(data.transport_allowance || 0);
         const medical = parseFloat(data.medical_allowance || 0);
         const other = parseFloat(data.other_allowances || 0);
-        const epf_ee_pct = parseFloat(data.epf_employee_pct != null ? data.epf_employee_pct : 8);
-        const epf_er_pct = parseFloat(data.epf_employer_pct != null ? data.epf_employer_pct : 12);
-        const etf_pct = parseFloat(data.etf_pct != null ? data.etf_pct : 3);
-        const income_tax = parseFloat(data.income_tax || 0);
+        const isIntern = this._isInternStatus(data.employment_status || data.status);
+
+        const epf_ee_pct = isIntern ? 0 : parseFloat(data.epf_employee_pct ?? 8.00);
+        const epf_er_pct = isIntern ? 0 : parseFloat(data.epf_employer_pct ?? 12.00);
+        const etf_pct = isIntern ? 0 : parseFloat(data.etf_pct ?? 3.00);
+
+        // Income tax as percentage (not fixed amount)
+        const income_tax_pct = parseFloat(data.income_tax || 0);
         const other_ded = parseFloat(data.other_deductions || 0);
 
         const gross = basic + housing + transport + medical + other;
         const epf_employee = basic * epf_ee_pct / 100;
         const epf_employer = basic * epf_er_pct / 100;
         const etf = basic * etf_pct / 100;
-        const total_deductions = epf_employee + income_tax + other_ded;
+        // Income tax calculated as percentage of gross salary
+        const income_tax_amount = gross * income_tax_pct / 100;
+        const total_deductions = epf_employee + income_tax_amount + other_ded;
         const net_salary = gross - total_deductions;
 
         return { gross, epf_employee, epf_employer, etf, total_deductions, net_salary };
     }
 
     static async createPayrollRecord(data) {
-        const c = this._compute(data);
+        let payload = { ...data };
+        if (payload.employee_id && !payload.employment_status) {
+            const [employeeRows] = await pool.query(
+                `SELECT status AS employment_status FROM employees WHERE id = ?`,
+                [payload.employee_id]
+            );
+            if (employeeRows[0]) {
+                payload = { ...payload, ...employeeRows[0] };
+            }
+        }
+        const c = this._compute(payload);
         const [result] = await pool.query(
             `INSERT INTO payroll_records
          (employee_id, pay_period_month, pay_period_year,
@@ -168,23 +199,33 @@ class PayrollModel {
           status, payment_date, notes, created_by)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
             [
-                data.employee_id, data.pay_period_month, data.pay_period_year,
-                data.basic_salary || 0, data.housing_allowance || 0,
-                data.transport_allowance || 0, data.medical_allowance || 0,
-                data.other_allowances || 0, c.gross,
+                payload.employee_id, payload.pay_period_month, payload.pay_period_year,
+                payload.basic_salary || 0, payload.housing_allowance || 0,
+                payload.transport_allowance || 0, payload.medical_allowance || 0,
+                payload.other_allowances || 0, c.gross,
                 c.epf_employee, c.epf_employer, c.etf,
-                data.income_tax || 0, data.other_deductions || 0,
+                payload.income_tax || 0, payload.other_deductions || 0,
                 c.total_deductions, c.net_salary,
-                data.working_days || 0, data.present_days || 0,
-                data.status || 'Draft',
-                data.payment_date || null, data.notes || null, data.created_by || null
+                payload.working_days || 0, payload.present_days || 0,
+                payload.status || 'Draft',
+                payload.payment_date || null, payload.notes || null, payload.created_by || null
             ]
         );
         return result.insertId;
     }
 
     static async updatePayrollRecord(id, data) {
-        const c = this._compute(data);
+        let payload = { ...data };
+        if (payload.employee_id && !payload.employment_status) {
+            const [employeeRows] = await pool.query(
+                `SELECT status AS employment_status FROM employees WHERE id = ?`,
+                [payload.employee_id]
+            );
+            if (employeeRows[0]) {
+                payload = { ...payload, ...employeeRows[0] };
+            }
+        }
+        const c = this._compute(payload);
         const [result] = await pool.query(
             `UPDATE payroll_records SET
          basic_salary       = ?, housing_allowance  = ?, transport_allowance = ?,
@@ -195,14 +236,14 @@ class PayrollModel {
          status             = ?, payment_date       = ?, notes               = ?
        WHERE id = ?`,
             [
-                data.basic_salary || 0, data.housing_allowance || 0,
-                data.transport_allowance || 0, data.medical_allowance || 0,
-                data.other_allowances || 0, c.gross,
+                payload.basic_salary || 0, payload.housing_allowance || 0,
+                payload.transport_allowance || 0, payload.medical_allowance || 0,
+                payload.other_allowances || 0, c.gross,
                 c.epf_employee, c.epf_employer, c.etf,
-                data.income_tax || 0, data.other_deductions || 0,
+                payload.income_tax || 0, payload.other_deductions || 0,
                 c.total_deductions, c.net_salary,
-                data.working_days || 0, data.present_days || 0,
-                data.status, data.payment_date || null, data.notes || null,
+                payload.working_days || 0, payload.present_days || 0,
+                payload.status, payload.payment_date || null, payload.notes || null,
                 id
             ]
         );
@@ -219,7 +260,7 @@ class PayrollModel {
 
     static async generateBulkPayroll(month, year, createdBy) {
         const [employees] = await pool.query(
-            `SELECT ss.*, e.id AS emp_id, e.name
+            `SELECT ss.*, e.id AS emp_id, e.name, e.position, e.designation, e.status AS employment_status
        FROM salary_structures ss
        JOIN employees e ON e.id = ss.employee_id`
         );
@@ -260,6 +301,7 @@ class PayrollModel {
                     transport_allowance: emp.transport_allowance,
                     medical_allowance: emp.medical_allowance,
                     other_allowances: emp.other_allowances,
+                    employment_status: emp.employment_status,
                     epf_employee_pct: emp.epf_employee_pct,
                     epf_employer_pct: emp.epf_employer_pct,
                     etf_pct: emp.etf_pct,

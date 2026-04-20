@@ -3,6 +3,27 @@ const Employee = require('../../models/employee/Employee');
 const LeaveRequest = require('../../models/workforce/LeaveRequest');
 
 class AttendanceController {
+  static _formatDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  static _formatTime(date = new Date()) {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
+
+  static _getDefaultAttendanceStatus(date) {
+    const targetDate = new Date(`${date}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return targetDate < today ? 'Absent' : 'Not Marked';
+  }
+
   /**
    * Get daily attendance sheet for a specific date
    * GET /api/attendance/sheet?date=YYYY-MM-DD
@@ -44,6 +65,7 @@ class AttendanceController {
       // Merge employees with attendance data
       const mergedData = allEmployees.map(emp => {
         const attendance = attendanceMap[emp.employee_id];
+        const fallbackStatus = AttendanceController._getDefaultAttendanceStatus(date);
         return {
           id: emp.id,
           employee_id: emp.employee_id,
@@ -53,7 +75,7 @@ class AttendanceController {
           position: emp.position,
           status: emp.status,
           attendance_id: attendance ? attendance.id : null,
-          attendance_status: attendance ? attendance.status : 'Not Marked',
+          attendance_status: attendance ? attendance.status : fallbackStatus,
           check_in_time: attendance ? attendance.check_in_time : null,
           check_out_time: attendance ? attendance.check_out_time : null,
           notes: attendance ? attendance.notes : null
@@ -100,9 +122,10 @@ class AttendanceController {
         results = await Promise.all(
           employees.map(async (emp) => {
             const attendance = await Attendance.getByEmployeeAndDate(emp.id, date);
+            const fallbackStatus = AttendanceController._getDefaultAttendanceStatus(date);
             return {
               ...emp,
-              attendance_status: attendance ? attendance.status : 'Not Marked'
+              attendance_status: attendance ? attendance.status : fallbackStatus
             };
           })
         );
@@ -180,6 +203,176 @@ class AttendanceController {
       res.status(500).json({
         success: false,
         message: 'Failed to mark attendance',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Get today's attendance for the logged-in employee
+   * GET /api/attendance/me/today
+   */
+  static async getMyTodayAttendance(req, res) {
+    try {
+      const employeeId = req.user.id;
+      const today = AttendanceController._formatDate();
+      const employee = await Employee.findById(employeeId);
+      const attendance = await Attendance.getByEmployeeAndDate(employeeId, today);
+
+      res.status(200).json({
+        success: true,
+        message: 'Employee attendance retrieved successfully',
+        date: today,
+        data: {
+          employee_id: employee?.employee_id || employeeId,
+          name: employee?.name || null,
+          attendance_status: attendance?.status || 'Not Marked',
+          check_in_time: attendance?.check_in_time || null,
+          check_out_time: attendance?.check_out_time || null,
+          marked_at: attendance?.marked_at || null,
+          notes: attendance?.notes || null
+        }
+      });
+    } catch (error) {
+      console.error('Get my today attendance error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to retrieve employee attendance',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Mark attendance for the logged-in employee
+   * POST /api/attendance/me/mark
+   */
+  static async markMyAttendance(req, res) {
+    try {
+      const employeeId = req.user.id;
+      const today = AttendanceController._formatDate();
+      const currentTime = AttendanceController._formatTime();
+      const existingAttendance = await Attendance.getByEmployeeAndDate(employeeId, today);
+
+      if (existingAttendance?.check_in_time) {
+        return res.status(409).json({
+          success: false,
+          message: 'Attendance has already been marked for today',
+          data: existingAttendance
+        });
+      }
+
+      const attendanceRecord = await Attendance.markAttendance(
+        employeeId,
+        today,
+        'Present',
+        employeeId,
+        {
+          check_in_time: currentTime,
+          notes: req.body?.notes || 'Self-marked by employee'
+        }
+      );
+
+      res.status(201).json({
+        success: true,
+        message: 'Attendance marked successfully',
+        data: attendanceRecord
+      });
+    } catch (error) {
+      console.error('Mark my attendance error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to mark employee attendance',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Mark check-out for the logged-in employee
+   * POST /api/attendance/me/checkout
+   */
+  static async markMyCheckout(req, res) {
+    try {
+      const employeeId = req.user.id;
+      const today = AttendanceController._formatDate();
+      const currentTime = AttendanceController._formatTime();
+      const existingAttendance = await Attendance.getByEmployeeAndDate(
+        employeeId,
+        today
+      );
+
+      if (!existingAttendance?.check_in_time) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please mark check-in before checking out'
+        });
+      }
+
+      if (existingAttendance?.check_out_time) {
+        return res.status(409).json({
+          success: false,
+          message: 'Check-out has already been marked for today',
+          data: existingAttendance
+        });
+      }
+
+      const attendanceRecord = await Attendance.markAttendance(
+        employeeId,
+        today,
+        existingAttendance.status || 'Present',
+        employeeId,
+        {
+          check_in_time: existingAttendance.check_in_time,
+          check_out_time: currentTime,
+          notes: existingAttendance.notes || 'Self-marked by employee'
+        }
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Check-out marked successfully',
+        data: attendanceRecord
+      });
+    } catch (error) {
+      console.error('Mark my checkout error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to mark employee check-out',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Get recent attendance history for the logged-in employee
+   * GET /api/attendance/me/history
+   */
+  static async getMyAttendanceHistory(req, res) {
+    try {
+      const employeeId = req.user.id;
+      const endDate = AttendanceController._formatDate();
+      const start = new Date();
+      start.setDate(start.getDate() - 30);
+      const startDate = AttendanceController._formatDate(start);
+
+      const attendanceRecords = await Attendance.getByEmployeeAndDateRange(
+        employeeId,
+        startDate,
+        endDate
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Employee attendance history retrieved successfully',
+        period: { start: startDate, end: endDate },
+        data: attendanceRecords
+      });
+    } catch (error) {
+      console.error('Get my attendance history error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to retrieve employee attendance history',
         error: error.message
       });
     }
