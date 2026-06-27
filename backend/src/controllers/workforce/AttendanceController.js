@@ -1,8 +1,26 @@
 const Attendance = require('../../models/workforce/Attendance');
 const Employee = require('../../models/employee/Employee');
 const LeaveRequest = require('../../models/workforce/LeaveRequest');
+const OverworkInsights = require('../../models/workforce/OverworkInsights');
 
 class AttendanceController {
+  static async _resolveMarkedByUserId(employeeId, fallbackUserId = null) {
+    try {
+      const employee = await Employee.findById(employeeId);
+      if (!employee) {
+        return fallbackUserId;
+      }
+
+      // Attendance.marked_by points to users.id, not employees.id.
+      // If the employee has a linked user account, store that ID; otherwise
+      // leave the audit field blank instead of writing an invalid FK value.
+      return employee.user_id || fallbackUserId;
+    } catch (error) {
+      console.error('Resolve marked_by user error:', error);
+      return fallbackUserId;
+    }
+  }
+
   static _formatDate(date = new Date()) {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -15,6 +33,13 @@ class AttendanceController {
     const minutes = String(date.getMinutes()).padStart(2, '0');
     const seconds = String(date.getSeconds()).padStart(2, '0');
     return `${hours}:${minutes}:${seconds}`;
+  }
+
+  static _resolveClientTime(clientTime) {
+    if (typeof clientTime !== 'string') return null;
+    const cleaned = clientTime.trim();
+    if (!/^\d{2}:\d{2}(:\d{2})?$/.test(cleaned)) return null;
+    return cleaned.length === 5 ? `${cleaned}:00` : cleaned;
   }
 
   static _getDefaultAttendanceStatus(date) {
@@ -251,7 +276,10 @@ class AttendanceController {
     try {
       const employeeId = req.user.id;
       const today = AttendanceController._formatDate();
-      const currentTime = AttendanceController._formatTime();
+      const currentTime =
+        AttendanceController._resolveClientTime(req.body?.client_time) ||
+        AttendanceController._formatTime();
+      const markedByUserId = await AttendanceController._resolveMarkedByUserId(employeeId);
       const existingAttendance = await Attendance.getByEmployeeAndDate(employeeId, today);
 
       if (existingAttendance?.check_in_time) {
@@ -266,7 +294,7 @@ class AttendanceController {
         employeeId,
         today,
         'Present',
-        employeeId,
+        markedByUserId,
         {
           check_in_time: currentTime,
           notes: req.body?.notes || 'Self-marked by employee'
@@ -296,7 +324,10 @@ class AttendanceController {
     try {
       const employeeId = req.user.id;
       const today = AttendanceController._formatDate();
-      const currentTime = AttendanceController._formatTime();
+      const currentTime =
+        AttendanceController._resolveClientTime(req.body?.client_time) ||
+        AttendanceController._formatTime();
+      const markedByUserId = await AttendanceController._resolveMarkedByUserId(employeeId);
       const existingAttendance = await Attendance.getByEmployeeAndDate(
         employeeId,
         today
@@ -321,7 +352,7 @@ class AttendanceController {
         employeeId,
         today,
         existingAttendance.status || 'Present',
-        employeeId,
+        markedByUserId,
         {
           check_in_time: existingAttendance.check_in_time,
           check_out_time: currentTime,
@@ -526,6 +557,30 @@ class AttendanceController {
       res.status(500).json({
         success: false,
         message: 'Failed to retrieve monthly reports',
+        error: error.message
+      });
+    }
+  }
+
+  /**
+   * Predict employees who may be overworked
+   * GET /api/attendance/overworked-risk?days=90
+   */
+  static async getOverworkedRiskReport(req, res) {
+    try {
+      const { days } = req.query;
+      const report = await OverworkInsights.getOverworkedEmployees(days);
+
+      res.status(200).json({
+        success: true,
+        message: 'Overwork risk report retrieved successfully',
+        ...report
+      });
+    } catch (error) {
+      console.error('Get overwork risk report error:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to retrieve overwork risk report',
         error: error.message
       });
     }

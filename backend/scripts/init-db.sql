@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS training_sessions (
   scheduled_date DATE NOT NULL,
   start_time TIME,
   end_time TIME,
+  duration_hours DECIMAL(5, 2),
   location VARCHAR(255),
   facilitator_id INT,
   max_capacity INT,

@@ -136,6 +136,7 @@ const AddEmployeeForm = ({ onSubmit, onCancel }) => {
   ];
 
   const positions = [
+    "Intern",
     "Junior Associate",
     "Senior Associate",
     "Team Lead",

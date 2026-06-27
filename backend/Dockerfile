@@ -1,5 +1,5 @@
-# Use official Node.js runtime as base image
-FROM node:18-alpine
+# Use Debian-based Node image for Python ML wheels compatibility
+FROM node:18-bullseye
 
 # Set working directory in container
 WORKDIR /app
@@ -9,6 +9,21 @@ COPY package*.json ./
 
 # Install dependencies
 RUN npm install
+
+# Install Python runtime and pip for model inference
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 python3-pip \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install Python ML dependencies used by Model/predict_from_json.py
+RUN pip3 install --no-cache-dir \
+  joblib \
+  numpy \
+  pandas \
+  scikit-learn \
+  imbalanced-learn \
+  xgboost \
+  openpyxl
 
 # Copy the rest of the application code
 COPY . .

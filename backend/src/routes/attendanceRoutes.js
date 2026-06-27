@@ -31,6 +31,9 @@ router.get('/report/:employeeId', AttendanceController.getMonthlyReport);
 // Get monthly attendance report for all employees
 router.get('/report-all', AttendanceController.getMonthlyReportAll);
 
+// Predict overworked employees for admin insight
+router.get('/overworked-risk', AttendanceController.getOverworkedRiskReport);
+
 // Delete attendance record
 router.delete('/:id', AttendanceController.deleteAttendance);
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import SessionForm from "./SessionForm";
 
 const inputCls =
   "w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-50 transition-all placeholder-gray-400";
@@ -30,6 +31,7 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
   const [assignments, setAssignments] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [isEditing, setIsEditing] = useState(false);
+  const [showSessionForm, setShowSessionForm] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
@@ -134,6 +136,28 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
       fetchProgramDetails();
     }
   };
+
+  const handleCreateSession = async (sessionData) => {
+    try {
+      const r = await fetch(`${API_URL}/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sessionData),
+      });
+      const d = await r.json();
+      if (d.success) {
+        toast.success("Training session created successfully!");
+        setShowSessionForm(false);
+        fetchProgramDetails();
+      } else {
+        toast.error(d.message || "Failed to create session");
+      }
+    } catch (err) {
+      toast.error("Failed to create session");
+      console.error("Create session error:", err);
+    }
+  };
+
   const handleDownloadReport = () => {
     const doc = new jsPDF({
       orientation: "portrait",
@@ -707,6 +731,18 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
                       ? `₨ ${parseFloat(details.budget).toLocaleString("en-IN")}`
                       : "—",
                   ],
+                  [
+                    "Trainer Type",
+                    details.trainer_type === "External"
+                      ? "External"
+                      : "Internal Employee",
+                  ],
+                  [
+                    "Trainer",
+                    details.trainer_type === "External"
+                      ? details.external_trainer_name || "—"
+                      : details.trainer_name || "—",
+                  ],
                   ["Assigned Employees", assignments.length],
                 ].map(([label, val]) => (
                   <div key={label}>
@@ -726,6 +762,42 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
                     </p>
                   </div>
                 )}
+                {details.trainer_type === "External" &&
+                  details.external_trainer_name && (
+                    <div className="col-span-2 mt-1">
+                      <p className="text-xs font-medium text-gray-400 mb-1">
+                        External Trainer Contact
+                      </p>
+                      <div className="bg-purple-50 border border-purple-100 rounded-xl p-4 space-y-1">
+                        <p className="text-sm font-bold text-purple-800">
+                          {details.external_trainer_name}
+                        </p>
+                        {details.external_trainer_designation && (
+                          <p className="text-xs text-purple-600">
+                            {details.external_trainer_designation}
+                            {details.external_trainer_organization
+                              ? " · " + details.external_trainer_organization
+                              : ""}
+                          </p>
+                        )}
+                        <div className="flex gap-4 mt-1">
+                          {details.external_trainer_email && (
+                            <a
+                              href={`mailto:${details.external_trainer_email}`}
+                              className="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                            >
+                              ✉ {details.external_trainer_email}
+                            </a>
+                          )}
+                          {details.external_trainer_phone && (
+                            <span className="text-xs text-gray-600 flex items-center gap-1">
+                              📞 {details.external_trainer_phone}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
               </div>
             </div>
           ))}
@@ -865,22 +937,68 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
             <h3 className="text-sm font-bold text-gray-700 mb-3">
               Training Sessions ({sessions.length})
             </h3>
+
+            {/* Session Creation Form Modal */}
+            {showSessionForm && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                <SessionForm
+                  program={details}
+                  onSubmit={handleCreateSession}
+                  onCancel={() => setShowSessionForm(false)}
+                />
+              </div>
+            )}
+
+            {/* Create Session Button */}
+            <div className="mb-4">
+              <button
+                onClick={() => setShowSessionForm(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-xl transition-all shadow-sm"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 4v16m8-8H4"
+                  />
+                </svg>
+                Add Training Session
+              </button>
+            </div>
+
+            {/* Sessions List */}
             {sessions.length === 0 ? (
               <div className="text-center py-8 text-gray-400 text-sm">
-                No sessions created for this program.
+                <p>No sessions created for this program yet.</p>
+                <p className="mt-1 text-xs">
+                  Click "Add Training Session" to create your first session.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
                 {sessions.map((session) => (
                   <div
                     key={session.id}
-                    className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm"
+                    className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm hover:shadow-md transition-shadow"
                   >
                     <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <p className="text-sm font-semibold text-gray-800">
-                          {session.title}
-                        </p>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-gray-800">
+                            {session.title}
+                          </p>
+                          {session.duration_hours && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                              {session.duration_hours}h
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-gray-400 mt-0.5">
                           Session {session.session_number}
                         </p>
@@ -896,7 +1014,7 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
                         {session.description}
                       </p>
                     )}
-                    <div className="grid grid-cols-3 gap-3 text-xs">
+                    <div className="grid grid-cols-4 gap-3 text-xs">
                       <div>
                         <p className="text-gray-400 mb-0.5">Date</p>
                         <p className="font-medium text-gray-700">
@@ -915,6 +1033,12 @@ const TrainingDetails = ({ program, onUpdate, onClose, onProgramsChange }) => {
                         <p className="text-gray-400 mb-0.5">Facilitator</p>
                         <p className="font-medium text-gray-700">
                           {session.facilitator_name || "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-gray-400 mb-0.5">Capacity</p>
+                        <p className="font-medium text-gray-700">
+                          {session.max_capacity || "—"}
                         </p>
                       </div>
                     </div>

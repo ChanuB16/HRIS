@@ -201,7 +201,7 @@ class EmployeeController {
         try {
           const { id } = req.params;
           const { document_type } = req.body;
-          const uploadedBy = req.user?.id; // From auth middleware
+          const uploadedBy = req.user?.type === 'employee' ? null : req.user?.id;  // From auth middleware
 
           if (!document_type) {
             // Clean up uploaded file

@@ -116,8 +116,10 @@ class Attendance {
                     values.push(additionalData.notes);
                 }
 
-                updates.push('marked_by = ?');
-                values.push(markedBy);
+                if (markedBy !== undefined && markedBy !== null) {
+                    updates.push('marked_by = ?');
+                    values.push(markedBy);
+                }
                 updates.push('marked_at = CURRENT_TIMESTAMP');
 
                 values.push(existingRecord.id);

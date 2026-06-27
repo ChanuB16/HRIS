@@ -58,6 +58,7 @@
     volumes:
       - .:/app
       - /app/node_modules
+      - ../Model:/app/Model:ro
     networks:
       - ispm_network
     command: npm run dev

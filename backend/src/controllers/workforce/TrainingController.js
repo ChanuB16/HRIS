@@ -1,6 +1,7 @@
 const TrainingService = require('../../services/workforce/TrainingService');
 const TrainingAssignment = require('../../models/workforce/TrainingAssignment');
 const TrainingAttendance = require('../../models/workforce/TrainingAttendance');
+const ExternalTrainer = require('../../models/workforce/ExternalTrainer');
 
 class TrainingController {
   /**
@@ -145,6 +146,26 @@ class TrainingController {
       return res.status(404).json({
         success: false,
         message: err.message || 'Session details not found'
+      });
+    }
+  }
+
+  /**
+   * Get session duration statistics for a program
+   * GET /api/training/programs/:programId/duration-stats
+   */
+  static async getSessionDurationStats(req, res) {
+    try {
+      const { programId } = req.params;
+
+      const result = await TrainingService.getSessionDurationStats(programId);
+
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('Get duration stats error:', err);
+      return res.status(404).json({
+        success: false,
+        message: err.message || 'Failed to retrieve duration statistics'
       });
     }
   }
@@ -343,6 +364,135 @@ class TrainingController {
       return res.status(500).json({
         success: false,
         message: err.message || 'Failed to delete assignment'
+      });
+    }
+  }
+
+  // ── External Trainer CRUD ─────────────────────────────────────────
+
+  /**
+   * Get all external trainers
+   * GET /api/training/external-trainers?search=
+   */
+  static async getExternalTrainers(req, res) {
+    try {
+      const { search } = req.query;
+      const filters = {};
+      if (search) filters.search = search;
+
+      const trainers = await ExternalTrainer.getAll(filters);
+
+      return res.status(200).json({
+        success: true,
+        data: trainers,
+        count: trainers.length,
+        message: 'External trainers retrieved successfully'
+      });
+    } catch (err) {
+      console.error('Get external trainers error:', err);
+      return res.status(500).json({
+        success: false,
+        message: err.message || 'Failed to retrieve external trainers'
+      });
+    }
+  }
+
+  /**
+   * Create external trainer
+   * POST /api/training/external-trainers
+   */
+  static async createExternalTrainer(req, res) {
+    try {
+      const { name, email, phone, designation, organization, notes } = req.body;
+
+      if (!name || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Trainer name is required'
+        });
+      }
+
+      const trainer = await ExternalTrainer.create({
+        name: name.trim(),
+        email: email || null,
+        phone: phone || null,
+        designation: designation || null,
+        organization: organization || null,
+        notes: notes || null
+      });
+
+      return res.status(201).json({
+        success: true,
+        data: trainer,
+        message: 'External trainer created successfully'
+      });
+    } catch (err) {
+      console.error('Create external trainer error:', err);
+      return res.status(500).json({
+        success: false,
+        message: err.message || 'Failed to create external trainer'
+      });
+    }
+  }
+
+  /**
+   * Update external trainer
+   * PUT /api/training/external-trainers/:trainerId
+   */
+  static async updateExternalTrainer(req, res) {
+    try {
+      const { trainerId } = req.params;
+      const updateData = req.body;
+
+      const trainer = await ExternalTrainer.update(trainerId, updateData);
+
+      if (!trainer) {
+        return res.status(404).json({
+          success: false,
+          message: 'External trainer not found'
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: trainer,
+        message: 'External trainer updated successfully'
+      });
+    } catch (err) {
+      console.error('Update external trainer error:', err);
+      return res.status(500).json({
+        success: false,
+        message: err.message || 'Failed to update external trainer'
+      });
+    }
+  }
+
+  /**
+   * Delete external trainer
+   * DELETE /api/training/external-trainers/:trainerId
+   */
+  static async deleteExternalTrainer(req, res) {
+    try {
+      const { trainerId } = req.params;
+
+      const deleted = await ExternalTrainer.delete(trainerId);
+
+      if (!deleted) {
+        return res.status(404).json({
+          success: false,
+          message: 'External trainer not found'
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'External trainer deleted successfully'
+      });
+    } catch (err) {
+      console.error('Delete external trainer error:', err);
+      return res.status(500).json({
+        success: false,
+        message: err.message || 'Failed to delete external trainer'
       });
     }
   }

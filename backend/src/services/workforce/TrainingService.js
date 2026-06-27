@@ -61,6 +61,43 @@ class TrainingService {
   }
 
   /**
+   * Get session duration statistics for a program
+   * @param {number} programId - Program ID
+   * @returns {Promise<Object>} Duration statistics
+   */
+  static async getSessionDurationStats(programId) {
+    try {
+      const program = await TrainingProgram.findById(programId);
+
+      if (!program) {
+        throw new Error('Training program not found');
+      }
+
+      const totalSessionDuration = await TrainingSession.getTotalDurationByProgram(programId);
+      const sessionCount = await TrainingSession.getCountByProgram(programId);
+      const remainingHours = program.duration_hours - totalSessionDuration;
+
+      return {
+        success: true,
+        data: {
+          program_duration: program.duration_hours,
+          session_count: sessionCount,
+          used_hours: totalSessionDuration,
+          remaining_hours: remainingHours,
+          utilization_percent: program.duration_hours > 0 ?
+            ((totalSessionDuration / program.duration_hours) * 100).toFixed(2) : 0
+        },
+        message: 'Session duration statistics retrieved'
+      };
+    } catch (err) {
+      throw {
+        success: false,
+        message: err.message
+      };
+    }
+  }
+
+  /**
    * Get all programs with filters
    * @param {Object} filters - Filter options
    * @returns {Promise<Object>} Array of programs
@@ -111,8 +148,45 @@ class TrainingService {
    * @param {Object} sessionData - Session data
    * @returns {Promise<Object>} Created session
    */
+  /**
+   * Create training session with duration validation
+   * @param {Object} sessionData - Session data including program_id and duration_hours
+   * @returns {Promise<Object>} Created session or validation error
+   */
   static async createSession(sessionData) {
     try {
+      const { program_id, duration_hours } = sessionData;
+
+      // Validate that program exists
+      if (!program_id) {
+        throw new Error('Program ID is required');
+      }
+
+      const program = await TrainingProgram.findById(program_id);
+      if (!program) {
+        throw new Error('Training program not found');
+      }
+
+      // Validate that session has a defined duration
+      if (!duration_hours || duration_hours <= 0) {
+        throw new Error('Session must have a defined duration greater than 0 hours');
+      }
+
+      // Get current total duration of all sessions for this program
+      const currentTotalDuration = await TrainingSession.getTotalDurationByProgram(program_id);
+      const newTotalDuration = currentTotalDuration + parseFloat(duration_hours);
+
+      // Validate that total duration doesn't exceed program duration
+      if (newTotalDuration > program.duration_hours) {
+        throw new Error(
+          `Adding this session would exceed the program duration. ` +
+          `Current total: ${currentTotalDuration} hours, ` +
+          `New session: ${duration_hours} hours, ` +
+          `Program limit: ${program.duration_hours} hours`
+        );
+      }
+
+      // Create the session
       const session = await TrainingSession.create(sessionData);
 
       return {
@@ -123,7 +197,7 @@ class TrainingService {
     } catch (err) {
       throw {
         success: false,
-        message: 'Failed to create session: ' + err.message
+        message: err.message || 'Failed to create session'
       };
     }
   }

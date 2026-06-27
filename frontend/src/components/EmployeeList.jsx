@@ -21,7 +21,7 @@ const EmployeeList = ({
   onSelectEmployee,
   onDeleteEmployee,
 }) => {
-  const [sortBy, setSortBy] = useState("name");
+  const [sortBy, setSortBy] = useState("employeeIdDesc");
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 8;
   const [passwordModal, setPasswordModal] = useState({
@@ -149,7 +149,7 @@ const EmployeeList = ({
   return (
     <div className="space-y-5">
       {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           {
             label: "Total",
@@ -165,6 +165,15 @@ const EmployeeList = ({
             color: "text-green-600",
             bg: "bg-green-50",
             border: "border-green-100",
+          },
+          {
+            label: "Intern",
+            value: sortedEmployees.filter(
+              (e) => e.status === "Internship" || e.status === "Intern",
+            ).length,
+            color: "text-indigo-600",
+            bg: "bg-indigo-50",
+            border: "border-indigo-100",
           },
           {
             label: "Probation",

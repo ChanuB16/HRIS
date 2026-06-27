@@ -17,6 +17,12 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
   const [employees, setEmployees] = useState([]);
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [showTrainerDropdown, setShowTrainerDropdown] = useState(false);
+  const [externalTrainers, setExternalTrainers] = useState([]);
+  const [filteredExtTrainers, setFilteredExtTrainers] = useState([]);
+  const [showExtTrainerDropdown, setShowExtTrainerDropdown] = useState(false);
+  const [showNewExtTrainerForm, setShowNewExtTrainerForm] = useState(false);
+  const [newExtTrainer, setNewExtTrainer] = useState({ name: "", email: "", phone: "", designation: "", organization: "" });
+  const [creatingExtTrainer, setCreatingExtTrainer] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     type: "Internal",
@@ -29,16 +35,25 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
     location: "",
     trainer_id: "",
     trainer_name: "",
+    trainer_type: "Internal",
+    external_trainer_id: "",
+    external_trainer_name: "",
     status: "Planned",
   });
 
+  const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
   useEffect(() => {
-    fetch(
-      `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/employees`,
-    )
+    fetch(`${API_BASE}/api/employees`)
       .then((r) => r.json())
       .then((d) => {
         if (d.success) setEmployees(d.data);
+      })
+      .catch(() => {});
+    fetch(`${API_BASE}/api/training/external-trainers`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success) setExternalTrainers(d.data);
       })
       .catch(() => {});
   }, []);
@@ -65,6 +80,23 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
         setFormData((prev) => ({ ...prev, trainer_id: "" }));
       }
     }
+    if (name === "external_trainer_name") {
+      if (value) {
+        setFilteredExtTrainers(
+          externalTrainers.filter(
+            (t) =>
+              t.name?.toLowerCase().includes(value.toLowerCase()) ||
+              t.designation?.toLowerCase().includes(value.toLowerCase()) ||
+              t.organization?.toLowerCase().includes(value.toLowerCase()),
+          ),
+        );
+        setShowExtTrainerDropdown(true);
+      } else {
+        setFilteredExtTrainers([]);
+        setShowExtTrainerDropdown(false);
+        setFormData((prev) => ({ ...prev, external_trainer_id: "" }));
+      }
+    }
   };
 
   const handleSelectTrainer = (employee) => {
@@ -75,6 +107,46 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
     }));
     setShowTrainerDropdown(false);
     setFilteredEmployees([]);
+  };
+
+  const handleSelectExternalTrainer = (trainer) => {
+    setFormData((prev) => ({
+      ...prev,
+      external_trainer_id: trainer.id,
+      external_trainer_name: `${trainer.name}${trainer.designation ? " — " + trainer.designation : ""}`,
+    }));
+    setShowExtTrainerDropdown(false);
+    setFilteredExtTrainers([]);
+    setShowNewExtTrainerForm(false);
+  };
+
+  const handleCreateExternalTrainer = async () => {
+    if (!newExtTrainer.name.trim()) {
+      toast.warning("Trainer name is required");
+      return;
+    }
+    setCreatingExtTrainer(true);
+    try {
+      const r = await fetch(`${API_BASE}/api/training/external-trainers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newExtTrainer),
+      });
+      const d = await r.json();
+      if (d.success) {
+        toast.success("External trainer added!");
+        setExternalTrainers((prev) => [...prev, d.data]);
+        handleSelectExternalTrainer(d.data);
+        setNewExtTrainer({ name: "", email: "", phone: "", designation: "", organization: "" });
+        setShowNewExtTrainerForm(false);
+      } else {
+        toast.error(d.message);
+      }
+    } catch {
+      toast.error("Failed to create external trainer");
+    } finally {
+      setCreatingExtTrainer(false);
+    }
   };
 
   const validateStep = (step) => {
@@ -149,7 +221,9 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
         description: formData.description,
         duration_hours: parseFloat(formData.duration_hours),
         budget: formData.budget ? parseFloat(formData.budget) : null,
-        trainer_id: formData.trainer_id ? parseInt(formData.trainer_id) : null,
+        trainer_type: formData.trainer_type,
+        trainer_id: formData.trainer_type === "Internal" && formData.trainer_id ? parseInt(formData.trainer_id) : null,
+        external_trainer_id: formData.trainer_type === "External" && formData.external_trainer_id ? parseInt(formData.external_trainer_id) : null,
         status: formData.status,
         start_date: formData.start_date,
         end_date: formData.end_date,
@@ -170,6 +244,9 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
         location: "",
         trainer_id: "",
         trainer_name: "",
+        trainer_type: "Internal",
+        external_trainer_id: "",
+        external_trainer_name: "",
         status: "Planned",
       });
       setCurrentStep(1);
@@ -381,37 +458,151 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
                   className={inputCls}
                 />
               </div>
-              <div className="col-span-2 relative">
+              {/* Trainer type toggle */}
+              <div className="col-span-2">
                 <label className={labelCls}>Trainer / Facilitator</label>
-                <input
-                  type="text"
-                  name="trainer_name"
-                  value={formData.trainer_name}
-                  onChange={handleChange}
-                  onFocus={() => {
-                    if (formData.trainer_name) setShowTrainerDropdown(true);
-                  }}
-                  placeholder="Search by EMP ID or name…"
-                  disabled={loading}
-                  className={inputCls}
-                />
-                {showTrainerDropdown && filteredEmployees.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-10 max-h-44 overflow-y-auto">
-                    {filteredEmployees.map((emp) => (
-                      <button
-                        key={emp.id}
-                        type="button"
-                        onClick={() => handleSelectTrainer(emp)}
-                        className="w-full text-left px-4 py-2.5 hover:bg-blue-50 border-b border-gray-50 last:border-0 transition-colors"
-                      >
-                        <p className="text-sm font-semibold text-gray-800">
-                          {emp.employee_id} — {emp.name}
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          {emp.position} · {emp.department}
-                        </p>
-                      </button>
-                    ))}
+                <div className="flex gap-2 mb-3">
+                  {["Internal", "External"].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          trainer_type: t,
+                          trainer_id: "", trainer_name: "",
+                          external_trainer_id: "", external_trainer_name: "",
+                        }));
+                        setShowTrainerDropdown(false);
+                        setShowExtTrainerDropdown(false);
+                        setShowNewExtTrainerForm(false);
+                      }}
+                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${
+                        formData.trainer_type === t
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-white text-gray-500 border-gray-200 hover:border-blue-300"
+                      }`}
+                    >
+                      {t === "Internal" ? "👤 Internal Employee" : "🌐 External Trainer"}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Internal employee search */}
+                {formData.trainer_type === "Internal" && (
+                  <div className="relative">
+                    <input
+                      type="text"
+                      name="trainer_name"
+                      value={formData.trainer_name}
+                      onChange={handleChange}
+                      onFocus={() => { if (formData.trainer_name) setShowTrainerDropdown(true); }}
+                      placeholder="Search by Employee ID or name…"
+                      disabled={loading}
+                      className={inputCls}
+                    />
+                    {showTrainerDropdown && filteredEmployees.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-10 max-h-44 overflow-y-auto">
+                        {filteredEmployees.map((emp) => (
+                          <button
+                            key={emp.id}
+                            type="button"
+                            onClick={() => handleSelectTrainer(emp)}
+                            className="w-full text-left px-4 py-2.5 hover:bg-blue-50 border-b border-gray-50 last:border-0 transition-colors"
+                          >
+                            <p className="text-sm font-semibold text-gray-800">{emp.employee_id} — {emp.name}</p>
+                            <p className="text-xs text-gray-400">{emp.position} · {emp.department}</p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* External trainer search + create */}
+                {formData.trainer_type === "External" && (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <input
+                        type="text"
+                        name="external_trainer_name"
+                        value={formData.external_trainer_name}
+                        onChange={handleChange}
+                        onFocus={() => { if (formData.external_trainer_name) setShowExtTrainerDropdown(true); }}
+                        placeholder="Search saved external trainers…"
+                        disabled={loading}
+                        className={inputCls}
+                      />
+                      {showExtTrainerDropdown && filteredExtTrainers.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 max-h-44 overflow-y-auto">
+                          {filteredExtTrainers.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => handleSelectExternalTrainer(t)}
+                              className="w-full text-left px-4 py-2.5 hover:bg-purple-50 border-b border-gray-50 last:border-0 transition-colors"
+                            >
+                              <p className="text-sm font-semibold text-gray-800">{t.name}</p>
+                              <p className="text-xs text-gray-400">{t.designation}{t.organization ? " · " + t.organization : ""}</p>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewExtTrainerForm((v) => !v)}
+                      className="text-xs font-semibold text-purple-600 hover:text-purple-700 flex items-center gap-1 transition-colors"
+                    >
+                      <span className="text-base leading-none">{showNewExtTrainerForm ? "✕" : "+"}</span>
+                      {showNewExtTrainerForm ? "Cancel" : "Add new external trainer"}
+                    </button>
+                    {showNewExtTrainerForm && (
+                      <div className="bg-purple-50 border border-purple-100 rounded-xl p-4 space-y-2">
+                        <p className="text-xs font-bold text-purple-700 mb-2">New External Trainer</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="col-span-2">
+                            <label className={labelCls}>Full Name <span className="text-red-400">*</span></label>
+                            <input type="text" value={newExtTrainer.name}
+                              onChange={(e) => setNewExtTrainer((p) => ({ ...p, name: e.target.value }))}
+                              placeholder="e.g., Dr. Amal Perera" className={inputCls} />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Designation</label>
+                            <input type="text" value={newExtTrainer.designation}
+                              onChange={(e) => setNewExtTrainer((p) => ({ ...p, designation: e.target.value }))}
+                              placeholder="e.g., Senior Consultant" className={inputCls} />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Organization</label>
+                            <input type="text" value={newExtTrainer.organization}
+                              onChange={(e) => setNewExtTrainer((p) => ({ ...p, organization: e.target.value }))}
+                              placeholder="e.g., SLIM" className={inputCls} />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Email</label>
+                            <input type="email" value={newExtTrainer.email}
+                              onChange={(e) => setNewExtTrainer((p) => ({ ...p, email: e.target.value }))}
+                              placeholder="trainer@example.com" className={inputCls} />
+                          </div>
+                          <div>
+                            <label className={labelCls}>Phone</label>
+                            <input type="text" value={newExtTrainer.phone}
+                              onChange={(e) => setNewExtTrainer((p) => ({ ...p, phone: e.target.value }))}
+                              placeholder="+94 77 000 0000" className={inputCls} />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleCreateExternalTrainer}
+                          disabled={creatingExtTrainer}
+                          className="w-full py-2 mt-1 text-sm font-semibold rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition-all disabled:opacity-50"
+                        >
+                          {creatingExtTrainer ? "Saving…" : "Save & Select Trainer"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -441,7 +632,8 @@ const CreateTrainingForm = ({ onSubmit, onCancel }) => {
                     : "—",
                 ],
                 ["Location", formData.location || "—"],
-                ["Trainer", formData.trainer_name || "—"],
+                ["Trainer Type", formData.trainer_type === "External" ? "External" : "Internal Employee"],
+                ["Trainer", formData.trainer_type === "External" ? (formData.external_trainer_name || "—") : (formData.trainer_name || "—")],
                 ["Max Participants", formData.max_participants || "—"],
                 [
                   "Budget",

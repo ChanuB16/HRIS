@@ -411,7 +411,9 @@ const StatusBadge = ({ status }) => {
 
 // â”€â”€ Leave Management (main) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const LeaveManagement = () => {
-  const [activeTab, setActiveTab] = useState("my");
+  const userType = localStorage.getItem("userType");
+  const isAdmin = userType !== "employee";
+  const [activeTab, setActiveTab] = useState(isAdmin ? "pending" : "my");
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [pendingRequests, setPendingRequests] = useState([]);
   const [leaveBalance, setLeaveBalance] = useState([]);
@@ -426,12 +428,14 @@ const LeaveManagement = () => {
 
   useEffect(() => {
     if (activeTab === "my") {
-      loadMyRequests();
-      loadBalance();
+      if (!isAdmin) {
+        loadMyRequests();
+        loadBalance();
+      }
     } else {
       loadPending();
     }
-  }, [activeTab]);
+  }, [activeTab, isAdmin]);
 
   const loadMyRequests = async () => {
     setLoading(true);
@@ -584,31 +588,33 @@ const LeaveManagement = () => {
             Submit, track and manage employee leave requests
           </p>
         </div>
-        <button
-          onClick={() => setShowNewModal(true)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm"
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2.5}
+        {!isAdmin && (
+          <button
+            onClick={() => setShowNewModal(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-all duration-200 shadow-sm"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          New Request
-        </button>
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.5}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 4v16m8-8H4"
+              />
+            </svg>
+            New Request
+          </button>
+        )}
       </div>
 
       {/* â”€â”€ Tabs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="flex border-b border-gray-200 mb-6 shrink-0">
         {[
-          { key: "my", label: "My Requests" },
+          ...(!isAdmin ? [{ key: "my", label: "My Requests" }] : []),
           {
             key: "pending",
             label: "Pending Approvals",
@@ -929,14 +935,14 @@ const LeaveManagement = () => {
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                            {req.name?.charAt(0)?.toUpperCase() || "?"}
+                            {(req.name || req.employee_name)?.charAt(0)?.toUpperCase() || "?"}
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-gray-800 leading-tight">
-                              {req.name}
+                              {req.name || req.employee_name || "Unknown Employee"}
                             </p>
                             <p className="text-xs text-gray-400 font-mono">
-                              {req.employee_code}
+                              {req.employee_code || req.employee_id || "-"}
                             </p>
                           </div>
                         </div>

@@ -34,6 +34,8 @@ class TrainingProgram {
         duration_hours,
         budget,
         trainer_id,
+        trainer_type,
+        external_trainer_id,
         status,
         start_date,
         end_date,
@@ -43,15 +45,17 @@ class TrainingProgram {
 
       const [result] = await connection.query(
         `INSERT INTO training_programs 
-        (title, type, description, duration_hours, budget, trainer_id, status, start_date, end_date, location, max_participants) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (title, type, description, duration_hours, budget, trainer_id, trainer_type, external_trainer_id, status, start_date, end_date, location, max_participants) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           title,
           type,
           description,
           duration_hours,
           budget,
-          trainer_id,
+          trainer_type === 'External' ? null : (trainer_id || null),
+          trainer_type || 'Internal',
+          trainer_type === 'External' ? (external_trainer_id || null) : null,
           status || 'Planned',
           formatDateForSQL(start_date),
           formatDateForSQL(end_date),
@@ -75,9 +79,16 @@ class TrainingProgram {
     const connection = await pool.getConnection();
     try {
       const [rows] = await connection.query(
-        `SELECT tp.*, e.name as trainer_name 
+        `SELECT tp.*, 
+          e.name as trainer_name,
+          et.name as external_trainer_name,
+          et.email as external_trainer_email,
+          et.phone as external_trainer_phone,
+          et.designation as external_trainer_designation,
+          et.organization as external_trainer_organization
         FROM training_programs tp
         LEFT JOIN employees e ON tp.trainer_id = e.id
+        LEFT JOIN external_trainers et ON tp.external_trainer_id = et.id
         WHERE tp.id = ?`,
         [id]
       );
@@ -96,9 +107,16 @@ class TrainingProgram {
   static async getAll(filters = {}) {
     const connection = await pool.getConnection();
     try {
-      let query = `SELECT tp.*, e.name as trainer_name 
+      let query = `SELECT tp.*, 
+        e.name as trainer_name,
+        et.name as external_trainer_name,
+        et.email as external_trainer_email,
+        et.phone as external_trainer_phone,
+        et.designation as external_trainer_designation,
+        et.organization as external_trainer_organization
       FROM training_programs tp
       LEFT JOIN employees e ON tp.trainer_id = e.id
+      LEFT JOIN external_trainers et ON tp.external_trainer_id = et.id
       WHERE 1=1`;
 
       const params = [];
@@ -146,6 +164,8 @@ class TrainingProgram {
         'duration_hours',
         'budget',
         'trainer_id',
+        'trainer_type',
+        'external_trainer_id',
         'status',
         'start_date',
         'end_date',

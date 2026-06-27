@@ -7,11 +7,11 @@ const pool = require('../../../config/database');
  */
 function formatDateForSQL(dateValue) {
   if (!dateValue) return null;
-  
+
   try {
     const date = new Date(dateValue);
     if (isNaN(date.getTime())) return null;
-    
+
     return date.toISOString().split('T')[0];
   } catch (e) {
     return null;
@@ -38,13 +38,14 @@ class TrainingSession {
         location,
         facilitator_id,
         max_capacity,
-        status
+        status,
+        duration_hours
       } = sessionData;
 
       const [result] = await connection.query(
         `INSERT INTO training_sessions 
-        (program_id, session_number, title, description, scheduled_date, start_time, end_time, location, facilitator_id, max_capacity, status) 
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (program_id, session_number, title, description, scheduled_date, start_time, end_time, duration_hours, location, facilitator_id, max_capacity, status) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           program_id,
           session_number,
@@ -53,6 +54,7 @@ class TrainingSession {
           formatDateForSQL(scheduled_date),
           start_time,
           end_time,
+          duration_hours || null,
           location,
           facilitator_id,
           max_capacity,
@@ -179,7 +181,7 @@ class TrainingSession {
       for (const field of allowedFields) {
         if (updateData[field] !== undefined) {
           updates.push(`${field} = ?`);
-          
+
           // Format date for date fields
           if (field === 'scheduled_date' && updateData[field]) {
             values.push(formatDateForSQL(updateData[field]));
@@ -229,6 +231,48 @@ class TrainingSession {
    */
   static async getByStatus(status) {
     return await this.getAll({ status });
+  }
+
+  /**
+   * Get total duration of all sessions for a program
+   * @param {number} programId - Program ID
+   * @returns {Promise<number>} Total duration in hours
+   */
+  static async getTotalDurationByProgram(programId) {
+    const connection = await pool.getConnection();
+    try {
+      const [rows] = await connection.query(
+        `SELECT COALESCE(SUM(duration_hours), 0) as total_duration
+        FROM training_sessions
+        WHERE program_id = ? AND duration_hours IS NOT NULL`,
+        [programId]
+      );
+
+      return rows[0]?.total_duration || 0;
+    } finally {
+      connection.release();
+    }
+  }
+
+  /**
+   * Get session count for a program
+   * @param {number} programId - Program ID
+   * @returns {Promise<number>} Number of sessions
+   */
+  static async getCountByProgram(programId) {
+    const connection = await pool.getConnection();
+    try {
+      const [rows] = await connection.query(
+        `SELECT COUNT(*) as count
+        FROM training_sessions
+        WHERE program_id = ?`,
+        [programId]
+      );
+
+      return rows[0]?.count || 0;
+    } finally {
+      connection.release();
+    }
   }
 }
 

@@ -82,6 +82,77 @@ const getFieldCls = (touched, valid) => {
   return `${base} border-red-400 focus-within:border-red-400 focus-within:ring-4 focus-within:ring-red-50`;
 };
 
+const formatAttendanceTime = (value) => {
+  if (!value) return "-";
+
+  if (typeof value === "string") {
+    const parts = value
+      .trim()
+      .split(/[^0-9]+/)
+      .filter(Boolean);
+
+    if (parts.length >= 2) {
+      const hour = parts[0].padStart(2, "0");
+      const minute = parts[1].padStart(2, "0");
+      return `${hour}:${minute}`;
+    }
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+
+  return parsed.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+};
+
+const parseTimeToDateToday = (value) => {
+  if (!value || typeof value !== "string") return null;
+  const parts = value
+    .trim()
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map((n) => Number(n));
+  if (parts.length < 2) return null;
+
+  const [hour, minute, second = 0] = parts;
+  if (
+    Number.isNaN(hour) ||
+    Number.isNaN(minute) ||
+    Number.isNaN(second) ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return null;
+  }
+
+  const date = new Date();
+  date.setHours(hour, minute, second, 0);
+  return date;
+};
+
+const formatElapsed = (ms) => {
+  if (!Number.isFinite(ms) || ms < 0) return "0h 0m";
+  const totalMinutes = Math.floor(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${minutes}m`;
+};
+
+const getCurrentLocalTime = () => {
+  const now = new Date();
+  const hour = String(now.getHours()).padStart(2, "0");
+  const minute = String(now.getMinutes()).padStart(2, "0");
+  const second = String(now.getSeconds()).padStart(2, "0");
+  return `${hour}:${minute}:${second}`;
+};
+
 const EmployeeDashboard = () => {
   const [employee, setEmployee] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -109,6 +180,7 @@ const EmployeeDashboard = () => {
   const [attendanceMarking, setAttendanceMarking] = useState(false);
   const [attendanceCheckoutLoading, setAttendanceCheckoutLoading] =
     useState(false);
+  const [liveNow, setLiveNow] = useState(new Date());
   const [leaveForm, setLeaveForm] = useState({
     leave_type: "Annual",
     start_date: "",
@@ -180,6 +252,11 @@ const EmployeeDashboard = () => {
     loadLeaveRequests();
     loadMyAttendance();
   }, [navigate]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setLiveNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const loadEmployeeProfile = async () => {
     try {
@@ -506,7 +583,7 @@ const EmployeeDashboard = () => {
           Authorization: `Bearer ${localStorage.getItem("token")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ client_time: getCurrentLocalTime() }),
       });
       const data = await response.json();
 
@@ -541,7 +618,7 @@ const EmployeeDashboard = () => {
           Authorization: `Bearer ${localStorage.getItem("token")}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ client_time: getCurrentLocalTime() }),
       });
       const data = await response.json();
 
@@ -713,6 +790,11 @@ const EmployeeDashboard = () => {
   const attendanceMarked =
     attendanceToday && attendanceToday.attendance_status !== "Not Marked";
   const checkoutMarked = Boolean(attendanceToday?.check_out_time);
+  const checkInTodayDate = parseTimeToDateToday(attendanceToday?.check_in_time);
+  const liveWorkedMs =
+    attendanceMarked && !checkoutMarked && checkInTodayDate
+      ? liveNow.getTime() - checkInTodayDate.getTime()
+      : null;
 
   return (
     <div
@@ -1331,15 +1413,37 @@ const EmployeeDashboard = () => {
                               {attendanceMarked
                                 ? checkoutMarked
                                   ? `Checked in at ${
-                                      attendanceToday?.check_in_time || "-"
+                                      formatAttendanceTime(
+                                        attendanceToday?.check_in_time,
+                                      ) || "-"
                                     } and checked out at ${
-                                      attendanceToday?.check_out_time || "-"
+                                      formatAttendanceTime(
+                                        attendanceToday?.check_out_time,
+                                      ) || "-"
                                     }`
                                   : `Checked in at ${
-                                      attendanceToday?.check_in_time || "-"
+                                      formatAttendanceTime(
+                                        attendanceToday?.check_in_time,
+                                      ) || "-"
                                     }`
                                 : "You have not marked your attendance yet."}
                             </p>
+                            {attendanceMarked && !checkoutMarked && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <span className="inline-flex items-center rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 text-xs font-semibold">
+                                  Live now:{" "}
+                                  {liveNow.toLocaleTimeString("en-GB", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    second: "2-digit",
+                                    hour12: false,
+                                  })}
+                                </span>
+                                <span className="inline-flex items-center rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 text-xs font-semibold">
+                                  Worked: {formatElapsed(liveWorkedMs)}
+                                </span>
+                              </div>
+                            )}
                           </div>
                           <span
                             className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
@@ -1458,10 +1562,10 @@ const EmployeeDashboard = () => {
                               {record.status}
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                              {record.check_in_time || "-"}
+                              {formatAttendanceTime(record.check_in_time)}
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                              {record.check_out_time || "-"}
+                              {formatAttendanceTime(record.check_out_time)}
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-500">
                               {record.notes || "-"}

@@ -247,6 +247,23 @@ class EmployeeAuthService {
     }
 
     /**
+     * Verify JWT token for employee auth flows
+     * @param {string} token - JWT token
+     * @returns {Object|null} Decoded token or null if invalid
+     */
+    static verifyToken(token) {
+        try {
+            return jwt.verify(
+                token,
+                process.env.JWT_SECRET || 'your_jwt_secret_key_change_in_production'
+            );
+        } catch (error) {
+            console.error('Employee token verification error:', error.message);
+            return null;
+        }
+    }
+
+    /**
      * Get employee profile
      * @param {number} employeeId - Employee ID
      * @returns {Promise<Object|null>} Employee object or null

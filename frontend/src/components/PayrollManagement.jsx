@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, forwardRef } from "react";
 import { toast } from "react-toastify";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -74,14 +74,17 @@ const Field = ({ label, children }) => (
   </div>
 );
 
-const Input = ({ value, onChange, type = "number", ...rest }) => (
-  <input
-    type={type}
-    value={value}
-    onChange={onChange}
-    {...rest}
-    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all"
-  />
+const Input = forwardRef(
+  ({ value, onChange, type = "number", className = "", ...rest }, ref) => (
+    <input
+      ref={ref}
+      type={type}
+      value={value}
+      onChange={onChange}
+      {...rest}
+      className={`w-full border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-700 bg-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition-all ${className}`}
+    />
+  ),
 );
 
 // ── Salary Slip PDF ──────────────────────────────────────────────────────────
@@ -509,11 +512,29 @@ function EditPayrollModal({ record, onClose, onSaved }) {
                 </select>
               </Field>
               <Field label="Payment Date">
-                <Input
-                  type="date"
-                  value={form.payment_date}
-                  onChange={set("payment_date")}
-                />
+                <div className="relative">
+                  <Input
+                    type="date"
+                    value={form.payment_date}
+                    onChange={set("payment_date")}
+                    className="pr-10"
+                  />
+                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-gray-400">
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                      />
+                    </svg>
+                  </span>
+                </div>
               </Field>
             </div>
           </div>
@@ -574,6 +595,7 @@ function EditPayrollModal({ record, onClose, onSaved }) {
 
 // ── Edit Salary Structure Modal ──────────────────────────────────────────────
 function EditStructureModal({ structure, employees, onClose, onSaved }) {
+  const effectiveFromInputRef = useRef(null);
   const [form, setForm] = useState(
     structure
       ? {
@@ -991,11 +1013,43 @@ function EditStructureModal({ structure, employees, onClose, onSaved }) {
                 />
               </Field>
               <Field label="Effective From">
-                <Input
-                  type="date"
-                  value={form.effective_from}
-                  onChange={set("effective_from")}
-                />
+                <div className="relative">
+                  <Input
+                    ref={effectiveFromInputRef}
+                    type="date"
+                    value={form.effective_from}
+                    onChange={set("effective_from")}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Open effective from date picker"
+                    onClick={() => {
+                      const input = effectiveFromInputRef.current;
+                      if (!input) return;
+                      if (typeof input.showPicker === "function") {
+                        input.showPicker();
+                        return;
+                      }
+                      input.focus();
+                    }}
+                    className="absolute inset-y-0 right-3 flex items-center text-gray-400 hover:text-blue-500 transition-colors"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                      />
+                    </svg>
+                  </button>
+                </div>
               </Field>
             </div>
           </div>
